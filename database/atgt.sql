@@ -1,5 +1,5 @@
 -- Dữ liệu trò chơi An Toàn Giao Thông
--- Xuất lúc: 2026-11-30 01:29:17
+-- Xuất lúc: 2026-11-30 01:41:27
 -- Nhập lại bằng lệnh: php artisan db:import
 
 PRAGMA foreign_keys = OFF;
@@ -40,9 +40,10 @@ INSERT INTO "questions" ("id", "round_id", "position", "type", "content", "image
 -- ===== Bảng: teams =====
 DROP TABLE IF EXISTS "teams";
 CREATE TABLE "teams" ("id" integer primary key autoincrement not null, "name" varchar not null, "color" varchar not null default '#3b82f6', "bonus" integer not null default '0', "created_at" datetime, "updated_at" datetime, "device_token" varchar, "device_seen_at" datetime);
-INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (1, 'Đội Đèn Đỏ', '#ef4444', 0, '2026-11-30 00:16:06', '2026-11-30 01:29:13', NULL, NULL);
-INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (2, 'Đội Đèn Vàng', '#eab308', 0, '2026-11-30 00:16:06', '2026-11-30 00:58:05', NULL, NULL);
-INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (3, 'Đội Đèn Xanh', '#22c55e', 0, '2026-11-30 00:16:06', '2026-11-30 00:58:06', NULL, NULL);
+INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (1, 'Đội Đèn Đỏ', '#ef4444', 0, '2026-11-30 00:16:06', '2026-11-30 01:41:24', NULL, NULL);
+INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (2, 'Đội Đèn Vàng', '#eab308', 0, '2026-11-30 00:16:06', '2026-11-30 01:40:26', NULL, NULL);
+INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (3, 'Đội Đèn Xanh', '#22c55e', 0, '2026-11-30 00:16:06', '2026-11-30 01:40:26', NULL, NULL);
+INSERT INTO "teams" ("id", "name", "color", "bonus", "created_at", "updated_at", "device_token", "device_seen_at") VALUES (4, 'Đội Đèn Tím', '#8b5cf6', 0, '2026-11-30 01:41:03', '2026-11-30 01:41:03', NULL, NULL);
 
 -- ===== Bảng: answers =====
 DROP TABLE IF EXISTS "answers";
@@ -51,7 +52,7 @@ CREATE TABLE "answers" ("id" integer primary key autoincrement not null, "questi
 -- ===== Bảng: game_states =====
 DROP TABLE IF EXISTS "game_states";
 CREATE TABLE "game_states" ("id" integer primary key autoincrement not null, "phase" varchar not null default 'lobby', "round_id" integer, "question_id" integer, "question_started_at" datetime, "version" integer not null default '0', "created_at" datetime, "updated_at" datetime, foreign key("round_id") references "rounds"("id") on delete set null, foreign key("question_id") references "questions"("id") on delete set null);
-INSERT INTO "game_states" ("id", "phase", "round_id", "question_id", "question_started_at", "version", "created_at", "updated_at") VALUES (1, 'lobby', NULL, NULL, NULL, 40, '2026-11-30 00:16:07', '2026-11-30 01:26:43');
+INSERT INTO "game_states" ("id", "phase", "round_id", "question_id", "question_started_at", "version", "created_at", "updated_at") VALUES (1, 'lobby', NULL, NULL, NULL, 69, '2026-11-30 00:16:07', '2026-11-30 01:41:03');
 
 COMMIT;
 PRAGMA foreign_keys = ON;
