@@ -1,0 +1,219 @@
+@extends('layout')
+
+@section('title', 'Vào chơi - An Toàn Giao Thông')
+@section('body_class', 'bg-slate-900 text-white min-h-screen')
+
+@section('content')
+@if (! $team)
+    {{-- ===== Chọn đội ===== --}}
+    <div class="max-w-md mx-auto p-5">
+        <div class="text-center my-8">
+            <div class="text-6xl mb-3">🚦</div>
+            <h1 class="text-3xl font-black">AN TOÀN <span class="text-yellow-400">GIAO THÔNG</span></h1>
+            <p class="text-slate-400 mt-2">Chọn đội của bạn</p>
+        </div>
+        <div class="space-y-3">
+            @forelse ($teams as $t)
+                <form method="POST" action="/play/join">
+                    @csrf
+                    <input type="hidden" name="team_id" value="{{ $t->id }}">
+                    <button class="w-full rounded-2xl py-5 text-2xl font-bold shadow-lg active:scale-95 transition" style="background: {{ $t->color }}">
+                        {{ $t->name }}
+                    </button>
+                </form>
+            @empty
+                <p class="text-center text-slate-400">Chưa có đội nào. Nhờ MC tạo đội trong trang quản trị.</p>
+            @endforelse
+        </div>
+    </div>
+@else
+    {{-- ===== Màn hình chơi ===== --}}
+    <div class="max-w-md mx-auto min-h-screen flex flex-col">
+        <header class="flex items-center justify-between px-4 py-3" style="background: {{ $team->color }}">
+            <div class="font-bold text-xl">{{ $team->name }}</div>
+            <div class="flex items-center gap-3">
+                <span id="score" class="bg-black/25 rounded-lg px-3 py-1 font-bold tabular-nums"></span>
+                <form method="POST" action="/play/leave" onsubmit="return confirm('Đổi sang đội khác?')">
+                    @csrf
+                    <button class="text-sm underline opacity-80">Đổi đội</button>
+                </form>
+            </div>
+        </header>
+
+        <div id="timerWrap" class="hidden px-4 pt-3">
+            <div class="flex items-center gap-3">
+                <div class="flex-1 h-3 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="timerBar" class="h-full bg-yellow-400"></div>
+                </div>
+                <div id="timer" class="text-3xl font-black tabular-nums w-12 text-right"></div>
+            </div>
+        </div>
+
+        <main id="main" class="flex-1 p-4"></main>
+
+        <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-white text-slate-900 font-semibold px-5 py-3 rounded-xl shadow-xl"></div>
+        <div id="offline" class="hidden fixed top-0 inset-x-0 bg-red-600 text-center py-1 text-sm">⚠ Mất kết nối, đang thử lại…</div>
+    </div>
+@endif
+@endsection
+
+@if ($team)
+@push('scripts')
+<script>
+    const TEAM_ID = {{ $team->id }};
+    const main = document.getElementById('main');
+    let current = null;
+    let orderList = [];   // thứ tự đang xếp (câu xếp thứ tự)
+
+    startPolling('/play/state', (state, changed) => {
+        const myTeam = state.teams.find(t => t.id === TEAM_ID);
+        document.getElementById('score').textContent = (myTeam?.score ?? 0) + ' điểm';
+
+        const questionChanged = current?.question?.id !== state.question?.id;
+        const answerChanged = JSON.stringify(current?.my_answer) !== JSON.stringify(state.my_answer);
+        current = state;
+
+        if (state.phase === 'question') Timer.set(state.remaining, state.question.time_limit);
+        if (questionChanged) orderList = state.question ? state.question.options.map((_, i) => i + 1) : [];
+
+        // Không vẽ lại khi đang gõ tự luận (tránh mất chữ)
+        const typing = document.activeElement?.id === 'essay';
+        if ((changed || answerChanged) && !(typing && !questionChanged && state.phase === 'question')) render(state);
+    });
+
+    setInterval(() => {
+        const wrap = document.getElementById('timerWrap');
+        const active = current?.phase === 'question';
+        wrap.classList.toggle('hidden', !active);
+        if (!active) return;
+        const left = Timer.left();
+        document.getElementById('timer').textContent = left;
+        document.getElementById('timer').classList.toggle('pulse-red', left <= 5);
+        document.getElementById('timerBar').style.width = (Timer.fraction() * 100) + '%';
+        // Hết giờ: khóa các nút
+        main.querySelectorAll('[data-answer]').forEach(b => b.disabled = left <= 0);
+        document.getElementById('timeUp')?.classList.toggle('hidden', left > 0);
+    }, 200);
+
+    function toast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._h);
+        t._h = setTimeout(() => t.classList.add('hidden'), 1800);
+    }
+
+    async function send(content) {
+        try {
+            await api('/play/answer', { content: String(content) });
+            current.my_answer = { content: String(content) };
+            toast('✔ Đã gửi câu trả lời');
+            render(current);
+        } catch (e) {
+            toast('⚠ ' + e.message);
+        }
+    }
+
+    // ===== Vẽ màn hình =====
+    function render(s) {
+        const waiting = (icon, title, sub = '') => `
+            <div class="h-full flex flex-col items-center justify-center text-center py-20 fade-in">
+                <div class="text-6xl mb-4">${icon}</div>
+                <div class="text-2xl font-bold">${title}</div>
+                <div class="text-slate-400 mt-2">${sub}</div>
+            </div>`;
+
+        if (s.phase === 'lobby') return main.innerHTML = waiting('⏳', 'Đã vào đội!', 'Chờ MC bắt đầu trò chơi…');
+        if (s.phase === 'round_intro') return main.innerHTML = waiting('🚦', esc(s.round.title), 'Nhìn lên màn hình chiếu nhé!');
+        if (s.phase === 'scoreboard') return main.innerHTML = waiting('🏆', 'Bảng điểm', 'Xem trên màn hình chiếu');
+        if (s.phase === 'end') return main.innerHTML = waiting('🎉', 'Kết thúc!', 'Cảm ơn đội bạn đã tham gia');
+        if (s.phase === 'question') return renderQuestion(s);
+        if (s.phase === 'reveal') return renderReveal(s);
+    }
+
+    function renderQuestion(s) {
+        const q = s.question;
+        const mine = s.my_answer?.content ?? null;
+        let input = '';
+
+        if (q.type === 'choice') {
+            input = q.options.map((opt, i) => {
+                const picked = mine === LETTERS[i];
+                return `<button data-answer onclick="send('${LETTERS[i]}')"
+                    class="${OPTION_COLORS[i]} ${picked ? 'ring-4 ring-white' : mine ? 'opacity-50' : ''} w-full rounded-2xl p-4 text-left text-lg font-semibold flex items-center gap-3 active:scale-95 transition disabled:opacity-30">
+                    <span class="bg-white/25 rounded-lg w-10 h-10 flex items-center justify-center font-black shrink-0">${LETTERS[i]}</span>
+                    <span class="flex-1">${esc(opt)}</span>${picked ? '✔' : ''}
+                </button>`;
+            }).join('<div class="h-3"></div>');
+        }
+
+        if (q.type === 'truefalse') {
+            const btn = (val, label, color) => `
+                <button data-answer onclick="send('${val}')"
+                    class="${color} ${mine === val ? 'ring-4 ring-white' : mine ? 'opacity-50' : ''} rounded-2xl py-10 text-3xl font-black active:scale-95 transition disabled:opacity-30">${label}</button>`;
+            input = `<div class="grid grid-cols-2 gap-4">${btn('true', '✅<br>ĐÚNG', 'bg-green-600')}${btn('false', '❌<br>SAI', 'bg-red-600')}</div>`;
+        }
+
+        if (q.type === 'essay') {
+            input = `
+                <textarea id="essay" rows="5" placeholder="Nhập câu trả lời của đội…"
+                    class="w-full rounded-xl p-3 text-lg text-slate-900">${esc(mine ?? '')}</textarea>
+                <button data-answer onclick="send(document.getElementById('essay').value)"
+                    class="mt-3 w-full bg-yellow-400 text-slate-900 rounded-xl py-4 text-xl font-bold active:scale-95 disabled:opacity-30">
+                    ${mine ? 'Gửi lại' : 'Gửi câu trả lời'}
+                </button>`;
+        }
+
+        if (q.type === 'order') {
+            input = `<div class="space-y-2">` + orderList.map((optIndex, pos) => `
+                <div class="bg-slate-700 rounded-xl p-3 flex items-center gap-3">
+                    <span class="bg-yellow-400 text-slate-900 rounded-full w-8 h-8 flex items-center justify-center font-black shrink-0">${pos + 1}</span>
+                    <span class="flex-1 text-lg">${esc(q.options[optIndex - 1])}</span>
+                    <button onclick="moveItem(${pos}, -1)" class="bg-slate-600 rounded-lg w-10 h-10 text-xl ${pos === 0 ? 'invisible' : ''}">▲</button>
+                    <button onclick="moveItem(${pos}, 1)" class="bg-slate-600 rounded-lg w-10 h-10 text-xl ${pos === orderList.length - 1 ? 'invisible' : ''}">▼</button>
+                </div>`).join('') + `</div>
+                <button data-answer onclick="send(orderList.join(','))"
+                    class="mt-4 w-full bg-yellow-400 text-slate-900 rounded-xl py-4 text-xl font-bold active:scale-95 disabled:opacity-30">
+                    ${mine ? 'Gửi lại thứ tự' : 'Gửi thứ tự'}
+                </button>`;
+        }
+
+        main.innerHTML = `
+            <div class="fade-in">
+                <div class="text-sm text-yellow-400 font-semibold">${esc(s.round?.title ?? '')} · Câu ${q.number}/${q.total} · ${q.points} điểm</div>
+                <h2 class="text-xl font-bold my-3 leading-snug">${nl2br(q.content)}</h2>
+                ${q.image && !q.blur_reveal ? `<img src="${q.image}" class="w-full max-h-56 object-contain bg-white rounded-xl mb-4">` : ''}
+                ${q.image && q.blur_reveal ? `<p class="text-slate-400 text-sm mb-3">👀 Nhìn ảnh trên màn hình chiếu</p>` : ''}
+                ${input}
+                ${mine && q.type !== 'essay' ? `<p class="text-center text-slate-400 text-sm mt-4">Có thể đổi đáp án cho đến khi hết giờ</p>` : ''}
+                <div id="timeUp" class="hidden text-center text-2xl font-bold text-red-400 mt-6">⏰ Hết giờ!</div>
+            </div>`;
+    }
+
+    function moveItem(pos, dir) {
+        const target = pos + dir;
+        [orderList[pos], orderList[target]] = [orderList[target], orderList[pos]];
+        renderQuestion(current);
+    }
+
+    function renderReveal(s) {
+        const mine = s.my_answer;
+        let result;
+        if (!mine) result = `<div class="text-6xl mb-3">😶</div><div class="text-2xl font-bold">Đội bạn chưa trả lời</div>`;
+        else if (mine.points === null || mine.points === undefined) result = `<div class="text-6xl mb-3">⏳</div><div class="text-2xl font-bold">Đang chờ MC chấm điểm…</div>`;
+        else if (mine.points > 0) result = `<div class="text-7xl mb-3 pop-in">🎉</div><div class="text-3xl font-black text-green-400">Chính xác! +${mine.points}</div>`;
+        else result = `<div class="text-7xl mb-3 pop-in">😅</div><div class="text-3xl font-black text-red-400">Chưa đúng rồi!</div>`;
+
+        main.innerHTML = `
+            <div class="text-center py-10 fade-in">
+                ${result}
+                <div class="mt-8 bg-white/10 rounded-xl p-4 text-left">
+                    <div class="text-sm text-slate-400">Đáp án</div>
+                    <div class="text-lg font-bold text-yellow-300">${nl2br(s.reveal.answer)}</div>
+                    ${s.reveal.explanation ? `<div class="mt-2 text-slate-200">${nl2br(s.reveal.explanation)}</div>` : ''}
+                </div>
+            </div>`;
+    }
+</script>
+@endpush
+@endif
