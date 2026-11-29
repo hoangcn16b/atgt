@@ -33,6 +33,8 @@
             </button>
             <div id="timerBox" class="hidden flex items-center gap-2">
                 <div id="timer" class="text-4xl font-black tabular-nums w-16 text-center"></div>
+                <button onclick="act('/host/add-time', { seconds: 10 })" class="bg-green-100 hover:bg-green-200 text-green-800 rounded-lg px-3 py-2 text-sm font-bold" title="Cộng thêm 10 giây">+10s</button>
+                <button onclick="endTime()" class="bg-red-100 hover:bg-red-200 text-red-700 rounded-lg px-3 py-2 text-sm font-bold" title="Dừng nhận đáp án ngay">⏹ Hết giờ</button>
                 <button onclick="restartTimer()" class="bg-slate-200 rounded-lg px-3 py-2 text-sm">⟳ Đếm lại</button>
             </div>
             <button onclick="undo()" class="bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl px-4 py-4 font-bold" title="Ctrl+Z">↶ Hoàn tác</button>
@@ -116,6 +118,15 @@
     function reloadAll() {
         if (confirm('Tải lại trang trên TẤT CẢ điện thoại các đội và màn chiếu?\nĐiểm, đáp án đã gửi và bước hiện tại vẫn giữ nguyên.\n(Câu tự luận đang gõ dở mà chưa gửi sẽ bị mất)')) {
             act('/host/reload-all').then(() => alert('Đã gửi lệnh. Các màn hình sẽ tải lại trong 1-2 giây.'));
+        }
+    }
+
+    // Kết thúc giờ ngay
+    function endTime() {
+        const answered = current?.host?.answers?.filter(a => a.content !== null).length ?? 0;
+        const total = current?.teams?.length ?? 0;
+        if (confirm(`Kết thúc giờ ngay? (${answered}/${total} đội đã trả lời)\nCác đội sẽ không gửi / sửa đáp án được nữa.`)) {
+            act('/host/end-time');
         }
     }
 

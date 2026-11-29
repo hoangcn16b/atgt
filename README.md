@@ -170,7 +170,8 @@ Câu tự luận không nhập tiêu chí thì MC bấm thẳng số điểm.
 | Bấm nhầm Tiếp / Lùi, chấm nhầm, cộng nhầm điểm | Bấm **↶ Hoàn tác** (hoặc `Ctrl+Z`) trên trang MC. Bấm nhiều lần để lùi nhiều thao tác. |
 | Muốn quay về một thời điểm trước đó | Mở **🕘 Lịch sử / khôi phục** trên trang MC, bấm **Về đây** ở dòng mong muốn. Khôi phục nhầm thì bấm Hoàn tác. |
 | Lỡ bấm "Chơi lại từ đầu" | Bấm **Hoàn tác**, điểm và câu trả lời trở lại. |
-| Đồng hồ chạy hết mà các đội chưa kịp | Bấm **⟳ Đếm lại** để đếm lại câu hiện tại (có hỏi xác nhận, Hoàn tác được). |
+| Các đội chưa kịp trả lời | Bấm **+10s** để cộng thêm giờ (bấm nhiều lần được, kể cả khi đã hết giờ). Hoặc **⟳ Đếm lại** để đếm lại từ đầu (có hỏi xác nhận). |
+| Các đội đã trả lời xong, không muốn chờ | Bấm **⏹ Hết giờ** (có hỏi xác nhận): khóa nhận đáp án ngay, rồi bấm Tiếp để công bố. |
 | Phát hiện sai câu hỏi / đáp án / thời gian giữa chừng | Sửa ở `/admin`, lưu lại: màn chiếu và điện thoại **tự cập nhật** ngay. |
 | Một màn hình bị đơ, hiển thị lạ | Bấm **⟳** trên điện thoại / **⟳ Tải lại** ở góc phải trên màn chiếu. Hoặc trên trang MC bấm **⟳ Tải lại mọi màn hình**. |
 | Điện thoại một đội hết pin / hỏng | Trên trang MC bấm **🔓 Mở khóa** ở đội đó, rồi đội dùng máy khác quét QR chọn lại đội. Điểm và câu trả lời vẫn còn. |

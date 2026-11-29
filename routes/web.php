@@ -50,6 +50,8 @@ Route::middleware('host')->group(function () {
     Route::post('/host/prev', [HostController::class, 'prev']);
     Route::post('/host/goto', [HostController::class, 'goto']);
     Route::post('/host/restart-timer', [HostController::class, 'restartTimer']);
+    Route::post('/host/add-time', [HostController::class, 'addTime']);
+    Route::post('/host/end-time', [HostController::class, 'endTime']);
     Route::post('/host/grade', [HostController::class, 'grade']);
     Route::post('/host/adjust', [HostController::class, 'adjust']);
     Route::post('/host/reset', [HostController::class, 'reset']);

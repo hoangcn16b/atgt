@@ -97,7 +97,8 @@
                 this.total = total;
             },
             left() { return Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000)); },
-            fraction() { return this.total ? Math.max(0, (this.deadline - Date.now()) / 1000 / this.total) : 0; },
+            // Tỉ lệ thời gian còn lại 0..1 (có thể >1 khi MC cộng thêm giờ -> giới hạn ở 1)
+            fraction() { return this.total ? Math.min(1, Math.max(0, (this.deadline - Date.now()) / 1000 / this.total)) : 0; },
         };
     </script>
     @stack('scripts')

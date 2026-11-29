@@ -94,6 +94,44 @@ class HostController extends Controller
         return GameFlow::payload('host');
     }
 
+    /** Cộng thêm giờ cho câu đang hỏi (kể cả khi đã hết giờ: cho thêm từ bây giờ). */
+    public function addTime(Request $request)
+    {
+        $seconds = max(1, min(300, (int) $request->input('seconds', 10)));
+        $state = GameState::current();
+
+        if ($state->phase === 'question' && $state->question) {
+            Snapshot::take("Bấm +{$seconds}s (lúc đang ở: ".GameFlow::currentLabel().')');
+
+            $limit = $state->question->time_limit;
+            $elapsed = $state->question_started_at->diffInMilliseconds(now()) / 1000;
+            $newRemaining = max(0, $limit - $elapsed) + $seconds;
+
+            // Lùi mốc bắt đầu sao cho thời gian còn lại = $newRemaining
+            $state->change([
+                'question_started_at' => now()->subMilliseconds((int) (($limit - $newRemaining) * 1000)),
+            ]);
+        }
+
+        return GameFlow::payload('host');
+    }
+
+    /** Kết thúc giờ ngay (khi các đội đã trả lời xong, đỡ phải chờ). */
+    public function endTime()
+    {
+        $state = GameState::current();
+
+        if ($state->phase === 'question' && $state->question) {
+            Snapshot::take('Bấm Hết giờ (lúc đang ở: '.GameFlow::currentLabel().')');
+            // Đặt mốc bắt đầu về quá khứ: hết giờ + qua luôn 2 giây "trễ mạng" -> khóa nhận đáp án ngay
+            $state->change([
+                'question_started_at' => now()->subSeconds($state->question->time_limit + 3),
+            ]);
+        }
+
+        return GameFlow::payload('host');
+    }
+
     /**
      * Chấm điểm (hoặc sửa điểm) một câu trả lời. Gửi lên một trong hai kiểu:
      *  - { answer_id, points }                 : cho thẳng số điểm

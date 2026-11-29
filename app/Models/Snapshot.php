@@ -34,6 +34,7 @@ class Snapshot extends Model
                     'phase' => $state->phase,
                     'round_id' => $state->round_id,
                     'question_id' => $state->question_id,
+                    'question_started_at' => $state->question_started_at?->toIso8601String(),
                 ],
                 'bonus' => $teams->pluck('bonus', 'id')->all(),
                 'scores' => $teams->mapWithKeys(fn (Team $t) => [$t->name => $t->totalScore()])->all(),
@@ -80,10 +81,17 @@ class Snapshot extends Model
                 }
             }
 
-            // Bước hiện tại (nếu đang ở câu hỏi thì đếm giờ lại từ đầu)
-            GameState::current()->change(array_merge($data['state'], [
-                'question_started_at' => $data['state']['phase'] === 'question' ? now() : null,
-            ]));
+            // Bước hiện tại + đồng hồ đúng như lúc chụp
+            // (ảnh chụp cũ không lưu giờ thì đếm lại từ đầu; nếu đồng hồ đã hết, MC bấm +10s hoặc Đếm lại)
+            $startedAt = $data['state']['question_started_at'] ?? null;
+            GameState::current()->change([
+                'phase' => $data['state']['phase'],
+                'round_id' => $data['state']['round_id'],
+                'question_id' => $data['state']['question_id'],
+                'question_started_at' => $data['state']['phase'] === 'question'
+                    ? ($startedAt ? \Illuminate\Support\Carbon::parse($startedAt) : now())
+                    : null,
+            ]);
         });
     }
 
