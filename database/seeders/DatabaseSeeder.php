@@ -69,7 +69,11 @@ class DatabaseSeeder extends Seeder
         $this->q($r1, 'essay', 'TỰ LUẬN: Gặp biển này, người lái xe phải làm gì?', [
             'image' => 'signs/stop.svg', 'points' => 2, 'time_limit' => 45,
             'answer' => 'Phải DỪNG HẲN trước vạch dừng, quan sát, chỉ được đi tiếp khi thấy an toàn.',
-            'explanation' => 'Gợi ý chấm: nêu được "dừng hẳn" = 1 điểm; có thêm "quan sát / nhường đường rồi mới đi" = 2 điểm.',
+            'rubric' => [
+                ['text' => 'Nêu được phải DỪNG HẲN (trước vạch dừng)', 'points' => 1],
+                ['text' => 'Nêu được quan sát / nhường đường rồi mới đi', 'points' => 1],
+            ],
+            'explanation' => 'Biển STOP (R.122): bắt buộc dừng hẳn, kể cả khi đường vắng.',
         ]);
 
         // ===== VÒNG 2: Đúng hay Sai =====
@@ -107,7 +111,12 @@ class DatabaseSeeder extends Seeder
         $this->q($r2, 'essay', 'TỰ LUẬN: Kể tên 3 lỗi vi phạm giao thông mà người đi xe máy hay mắc nhất.', [
             'points' => 3, 'time_limit' => 60,
             'answer' => 'Ví dụ: vượt đèn đỏ, không đội mũ bảo hiểm, dùng điện thoại khi lái, đi ngược chiều, đi lên vỉa hè, chở quá số người, uống rượu bia khi lái, lạng lách...',
-            'explanation' => 'Gợi ý chấm: mỗi lỗi đúng = 1 điểm (tối đa 3 điểm).',
+            'rubric' => [
+                ['text' => 'Lỗi thứ 1 đúng', 'points' => 1],
+                ['text' => 'Lỗi thứ 2 đúng', 'points' => 1],
+                ['text' => 'Lỗi thứ 3 đúng', 'points' => 1],
+            ],
+            'explanation' => 'Đây là những lỗi phổ biến, cũng là nguyên nhân chính gây tai nạn.',
         ]);
 
         // ===== VÒNG 3: Thứ tự ưu tiên =====
@@ -156,7 +165,11 @@ class DatabaseSeeder extends Seeder
         $this->q($r3, 'essay', 'TỰ LUẬN: Đèn tín hiệu ở ngã tư đang VÀNG NHẤP NHÁY. Bạn xử lý thế nào?', [
             'points' => 2, 'time_limit' => 45,
             'answer' => 'Được đi, nhưng phải giảm tốc độ, chú ý quan sát và nhường đường cho người đi bộ, xe khác theo quy tắc.',
-            'explanation' => 'Gợi ý chấm: "được đi" = 1 điểm; có "giảm tốc + quan sát/nhường đường" = 2 điểm.',
+            'rubric' => [
+                ['text' => 'Nêu được: ĐƯỢC ĐI (không phải dừng)', 'points' => 1],
+                ['text' => 'Nêu được: giảm tốc, quan sát, nhường đường', 'points' => 1],
+            ],
+            'explanation' => 'Đèn vàng nhấp nháy: được đi nhưng phải giảm tốc độ, chú ý quan sát, nhường đường cho người đi bộ qua đường.',
         ]);
 
         GameState::current();

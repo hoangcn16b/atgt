@@ -7,7 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Answer extends Model
 {
-    protected $fillable = ['question_id', 'team_id', 'content', 'points_awarded'];
+    protected $fillable = ['question_id', 'team_id', 'content', 'rubric_checked', 'extra_points', 'points_awarded'];
+
+    protected $casts = [
+        'rubric_checked' => 'array',
+    ];
 
     public function question(): BelongsTo
     {

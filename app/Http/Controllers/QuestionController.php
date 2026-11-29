@@ -4,22 +4,27 @@ namespace App\Http\Controllers;
 
 use App\Models\Question;
 use App\Models\Round;
+use App\Support\Backup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Thêm / sửa / xóa câu hỏi.
+ * Thêm / sửa / xóa / bật tắt / sắp xếp câu hỏi.
  */
 class QuestionController extends Controller
 {
     public function create(Request $request)
     {
+        $roundId = $request->query('round_id') ?? Round::orderBy('position')->value('id');
+
         $question = new Question([
-            'round_id' => $request->query('round_id'),
+            'round_id' => $roundId,
             'type' => 'choice',
             'points' => 1,
             'time_limit' => 20,
-            'position' => Question::where('round_id', $request->query('round_id'))->max('position') + 1,
+            'enabled' => true,
+            'position' => Question::where('round_id', $roundId)->max('position') + 1,
         ]);
 
         return $this->form($question);
@@ -46,26 +51,78 @@ class QuestionController extends Controller
 
     public function destroy(Question $question)
     {
-        $this->deleteImage($question->image);
+        Backup::create('truoc-khi-xoa-cau-hoi', true);
+        // Không xóa file ảnh trong public/uploads để còn khôi phục được từ bản sao lưu
         $question->delete();
 
-        return back()->with('success', 'Đã xóa câu hỏi');
+        return back()->with('success', 'Đã xóa câu hỏi (đã tự sao lưu trước khi xóa, có thể khôi phục ở trang Sao lưu)');
+    }
+
+    /** Bật / tắt câu hỏi (câu tắt không xuất hiện khi chơi). */
+    public function toggle(Question $question)
+    {
+        $question->update(['enabled' => ! $question->enabled]);
+
+        return back()->with('success', $question->enabled ? 'Đã bật câu hỏi' : 'Đã tắt câu hỏi (không xuất hiện khi chơi)');
+    }
+
+    /** Đưa câu hỏi lên / xuống 1 bậc trong vòng. */
+    public function move(Request $request, Question $question)
+    {
+        $direction = $request->input('direction') === 'up' ? -1 : 1;
+
+        // Đánh lại số thứ tự 1, 2, 3... rồi đổi chỗ với câu bên cạnh
+        $list = $question->round->questions()->get()->values();
+        $index = $list->search(fn ($q) => $q->id === $question->id);
+        $target = $index + $direction;
+
+        if ($target >= 0 && $target < $list->count()) {
+            $items = $list->all();
+            [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
+            foreach ($items as $i => $q) {
+                $q->update(['position' => $i + 1]);
+            }
+        }
+
+        return back();
+    }
+
+    /** Nhân bản câu hỏi (để soạn câu tương tự cho nhanh). */
+    public function duplicate(Question $question)
+    {
+        $copy = $question->replicate();
+        $copy->content = $question->content.' (bản sao)';
+        $copy->position = $question->position + 1;
+        $copy->save();
+
+        return redirect('/admin/questions/'.$copy->id.'/edit')->with('success', 'Đã nhân bản, hãy sửa nội dung câu mới');
     }
 
     private function form(Question $question)
     {
-        // Câu xếp thứ tự: hiển thị các mục theo đúng thứ tự (đáp án) để dễ sửa
-        $optionsText = implode("\n", $question->options ?? []);
-        if ($question->type === 'order' && $question->answer) {
-            $optionsText = collect(explode(',', $question->answer))
-                ->map(fn ($i) => $question->options[(int) $i - 1] ?? '')
-                ->implode("\n");
-        }
+        // Dữ liệu ban đầu cho form (ưu tiên dữ liệu vừa nhập nếu bị lỗi kiểm tra)
+        $options = $question->options ?? [];
+        $correct = $question->type === 'choice' ? max(0, ord(strtoupper((string) $question->answer)) - 65) : 0;
+
+        // Câu xếp thứ tự: hiển thị các mục theo đúng thứ tự (đáp án)
+        $orderItems = $question->type === 'order' && $question->answer
+            ? collect(explode(',', $question->answer))->map(fn ($i) => $options[(int) $i - 1] ?? '')->all()
+            : [];
+
+        $initial = [
+            'type' => old('type', $question->type),
+            'options' => old('options', $question->type === 'choice' ? $options : ['', '', '', '']),
+            'correct' => (int) old('correct', $correct),
+            'orderItems' => old('order_items', $orderItems ?: ['', '', '']),
+            'rubric' => old('rubric_text')
+                ? collect(old('rubric_text'))->map(fn ($t, $i) => ['text' => $t, 'points' => old('rubric_points')[$i] ?? 1])->all()
+                : ($question->rubric ?: [['text' => '', 'points' => 1]]),
+        ];
 
         return view('admin.question-form', [
             'question' => $question,
             'rounds' => Round::orderBy('position')->get(),
-            'optionsText' => $optionsText,
+            'initial' => $initial,
         ]);
     }
 
@@ -80,24 +137,30 @@ class QuestionController extends Controller
             'type' => 'required|in:'.implode(',', array_keys(Question::TYPES)),
             'content' => 'required|string',
             'image' => 'nullable|image|max:20480',
-            'options_text' => 'nullable|string',
-            'answer_choice' => 'nullable|string',
+            'options' => 'nullable|array',
+            'options.*' => 'nullable|string|max:500',
+            'correct' => 'nullable|integer|min:0',
             'answer_truefalse' => 'nullable|in:true,false',
+            'order_items' => 'nullable|array',
+            'order_items.*' => 'nullable|string|max:500',
             'answer_essay' => 'nullable|string',
+            'rubric_text' => 'nullable|array',
+            'rubric_text.*' => 'nullable|string|max:500',
+            'rubric_points' => 'nullable|array',
+            'rubric_points.*' => 'nullable|integer|min:0|max:100',
             'explanation' => 'nullable|string',
             'points' => 'required|integer|min:0|max:100',
             'time_limit' => 'required|integer|min:5|max:600',
+        ], [], [
+            'content' => 'nội dung câu hỏi',
+            'time_limit' => 'thời gian',
+            'points' => 'điểm',
         ]);
-
-        // Mỗi dòng là một lựa chọn
-        $lines = collect(preg_split('/\r\n|\r|\n/', (string) ($data['options_text'] ?? '')))
-            ->map(fn ($l) => trim($l))
-            ->filter()
-            ->values();
 
         $result = [
             'round_id' => $data['round_id'],
             'position' => $data['position'],
+            'enabled' => $request->boolean('enabled'),
             'type' => $data['type'],
             'content' => $data['content'],
             'blur_reveal' => $request->boolean('blur_reveal'),
@@ -106,15 +169,26 @@ class QuestionController extends Controller
             'time_limit' => $data['time_limit'],
             'options' => null,
             'answer' => null,
+            'rubric' => null,
         ];
 
         switch ($data['type']) {
             case 'choice':
-                if ($lines->count() < 2) {
-                    back()->withInput()->withErrors(['options_text' => 'Cần ít nhất 2 lựa chọn'])->throwResponse();
+                // Bỏ các ô trống nhưng vẫn giữ đúng vị trí đáp án đã chọn
+                $correctText = $data['options'][$data['correct'] ?? 0] ?? null;
+                $options = array_values(array_filter(array_map('trim', $data['options'] ?? []), 'strlen'));
+                if (count($options) < 2) {
+                    throw ValidationException::withMessages(['options' => 'Cần ít nhất 2 lựa chọn']);
                 }
-                $result['options'] = $lines->take(6)->all();
-                $result['answer'] = strtoupper($data['answer_choice'] ?? 'A');
+                if (count($options) > 6) {
+                    throw ValidationException::withMessages(['options' => 'Tối đa 6 lựa chọn']);
+                }
+                $correctIndex = array_search(trim((string) $correctText), $options, true);
+                if ($correctIndex === false) {
+                    throw ValidationException::withMessages(['correct' => 'Hãy chọn đáp án đúng (ô đáp án đúng không được để trống)']);
+                }
+                $result['options'] = $options;
+                $result['answer'] = chr(65 + $correctIndex);
                 break;
 
             case 'truefalse':
@@ -122,43 +196,48 @@ class QuestionController extends Controller
                 break;
 
             case 'order':
-                if ($lines->count() < 2) {
-                    back()->withInput()->withErrors(['options_text' => 'Cần ít nhất 2 mục để xếp'])->throwResponse();
+                $items = collect($data['order_items'] ?? [])->map(fn ($l) => trim((string) $l))->filter()->values();
+                if ($items->count() < 2) {
+                    throw ValidationException::withMessages(['order_items' => 'Cần ít nhất 2 mục để xếp']);
+                }
+                if ($items->unique()->count() !== $items->count()) {
+                    throw ValidationException::withMessages(['order_items' => 'Các mục không được trùng nhau']);
                 }
                 // Người soạn nhập theo ĐÚNG thứ tự -> xáo trộn để hiển thị, lưu lại đáp án
-                $shuffled = $lines->shuffle()->values();
-                // Tránh trường hợp xáo xong lại trùng đúng thứ tự
-                if ($shuffled->all() === $lines->all()) {
-                    $shuffled = $lines->reverse()->values();
+                $shuffled = $items->shuffle()->values();
+                if ($shuffled->all() === $items->all()) {
+                    $shuffled = $items->reverse()->values();
                 }
                 $result['options'] = $shuffled->all();
-                $result['answer'] = $lines->map(fn ($l) => $shuffled->search($l) + 1)->implode(',');
+                $result['answer'] = $items->map(fn ($l) => $shuffled->search($l) + 1)->implode(',');
                 break;
 
             case 'essay':
                 $result['answer'] = $data['answer_essay'] ?? null;
+                // Tiêu chí chấm: bỏ dòng trống. Có tiêu chí thì điểm tối đa = tổng điểm tiêu chí
+                $rubric = [];
+                foreach ($data['rubric_text'] ?? [] as $i => $text) {
+                    if (trim((string) $text) !== '') {
+                        $rubric[] = ['text' => trim($text), 'points' => (int) ($data['rubric_points'][$i] ?? 0)];
+                    }
+                }
+                if ($rubric) {
+                    $result['rubric'] = $rubric;
+                    $result['points'] = array_sum(array_column($rubric, 'points'));
+                }
                 break;
         }
 
-        // Ảnh
+        // Ảnh (file cũ được giữ lại trong public/uploads để còn khôi phục được)
         if ($request->hasFile('image')) {
-            $this->deleteImage($question?->image);
             $file = $request->file('image');
-            $name = Str::random(12).'.'.$file->getClientOriginalExtension();
+            $name = now()->format('Ymd_His').'_'.Str::random(6).'.'.strtolower($file->getClientOriginalExtension());
             $file->move(public_path('uploads'), $name);
             $result['image'] = 'uploads/'.$name;
         } elseif ($request->boolean('remove_image')) {
-            $this->deleteImage($question?->image);
             $result['image'] = null;
         }
 
         return $result;
-    }
-
-    private function deleteImage(?string $path): void
-    {
-        if ($path && str_starts_with($path, 'uploads/') && file_exists(public_path($path))) {
-            @unlink(public_path($path));
-        }
     }
 }

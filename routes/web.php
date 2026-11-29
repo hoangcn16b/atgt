@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\HostController;
 use App\Http\Controllers\PlayController;
 use App\Http\Controllers\QuestionController;
@@ -52,6 +53,16 @@ Route::middleware('host')->group(function () {
     Route::post('/host/grade', [HostController::class, 'grade']);
     Route::post('/host/adjust', [HostController::class, 'adjust']);
     Route::post('/host/reset', [HostController::class, 'reset']);
+    Route::post('/host/undo', [HostController::class, 'undo']);
+    Route::post('/host/restore/{snapshot}', [HostController::class, 'restore']);
+
+    // Sao lưu / khôi phục dữ liệu
+    Route::get('/admin/backups', [BackupController::class, 'index']);
+    Route::post('/admin/backups', [BackupController::class, 'store']);
+    Route::post('/admin/backups/export-sql', [BackupController::class, 'exportSql']);
+    Route::get('/admin/backups/{name}/download', [BackupController::class, 'download']);
+    Route::post('/admin/backups/{name}/restore', [BackupController::class, 'restore']);
+    Route::delete('/admin/backups/{name}', [BackupController::class, 'destroy']);
 
     // Quản trị: vòng chơi + đội
     Route::get('/admin', [AdminController::class, 'index']);
@@ -68,4 +79,7 @@ Route::middleware('host')->group(function () {
     Route::get('/admin/questions/{question}/edit', [QuestionController::class, 'edit']);
     Route::put('/admin/questions/{question}', [QuestionController::class, 'update']);
     Route::delete('/admin/questions/{question}', [QuestionController::class, 'destroy']);
+    Route::post('/admin/questions/{question}/toggle', [QuestionController::class, 'toggle']);
+    Route::post('/admin/questions/{question}/move', [QuestionController::class, 'move']);
+    Route::post('/admin/questions/{question}/duplicate', [QuestionController::class, 'duplicate']);
 });

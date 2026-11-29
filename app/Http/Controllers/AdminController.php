@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Round;
 use App\Models\Team;
+use App\Support\Backup;
 use Illuminate\Http\Request;
 
 /**
@@ -11,11 +12,33 @@ use Illuminate\Http\Request;
  */
 class AdminController extends Controller
 {
+    // Ước tính thời gian (giây) cho các phần ngoài thời gian trả lời câu hỏi
+    public const SECONDS_REVEAL = 20;      // công bố đáp án + giải thích, mỗi câu
+    public const SECONDS_ROUND_INTRO = 20; // giới thiệu luật mỗi vòng
+    public const SECONDS_SCOREBOARD = 30;  // bảng điểm cuối mỗi vòng
+    public const SECONDS_OPENING = 120;    // mở màn (quét QR, chọn đội) + kết thúc trao giải
+
     public function index()
     {
+        $rounds = Round::with('questions')->orderBy('position')->orderBy('id')->get();
+
+        // Ước tính thời lượng từng vòng (chỉ tính câu đang bật)
+        $estimates = [];
+        foreach ($rounds as $round) {
+            $active = $round->questions->where('enabled', true);
+            $estimates[$round->id] = [
+                'count' => $active->count(),
+                'answer' => $active->sum('time_limit'),
+                'total' => self::SECONDS_ROUND_INTRO + self::SECONDS_SCOREBOARD
+                    + $active->sum('time_limit') + $active->count() * self::SECONDS_REVEAL,
+            ];
+        }
+
         return view('admin.index', [
-            'rounds' => Round::with('questions')->orderBy('position')->orderBy('id')->get(),
+            'rounds' => $rounds,
             'teams' => Team::orderBy('id')->get(),
+            'estimates' => $estimates,
+            'totalSeconds' => self::SECONDS_OPENING + array_sum(array_column($estimates, 'total')),
         ]);
     }
 
@@ -37,9 +60,10 @@ class AdminController extends Controller
 
     public function destroyRound(Round $round)
     {
+        Backup::create('truoc-khi-xoa-vong', true);
         $round->delete();
 
-        return back()->with('success', 'Đã xóa vòng và các câu hỏi trong vòng');
+        return back()->with('success', 'Đã xóa vòng (đã tự sao lưu trước khi xóa, có thể khôi phục ở trang Sao lưu)');
     }
 
     private function validateRound(Request $request): array
@@ -69,9 +93,10 @@ class AdminController extends Controller
 
     public function destroyTeam(Team $team)
     {
+        Backup::create('truoc-khi-xoa-doi', true);
         $team->delete();
 
-        return back()->with('success', 'Đã xóa đội');
+        return back()->with('success', 'Đã xóa đội (đã tự sao lưu trước khi xóa)');
     }
 
     private function validateTeam(Request $request): array

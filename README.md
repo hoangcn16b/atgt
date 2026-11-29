@@ -44,11 +44,12 @@ Kết thúc có bảng điểm và màn hình vinh danh đội thắng.
 | `/screen` | Máy chiếu | Mã QR vào chơi, câu hỏi, đồng hồ, đáp án, bảng điểm |
 | `/host` | MC | Chuyển bước (Tiếp / Lùi / nhảy tới), xem đáp án, chấm tự luận, cộng/trừ điểm |
 | `/play` | Điện thoại các đội | Chọn đội, trả lời câu hỏi, xem kết quả |
-| `/admin` | MC | Thêm / sửa / xóa vòng, câu hỏi, đội; upload ảnh |
+| `/admin` | MC | Quản lý vòng, câu hỏi, đội; ước tính thời lượng |
+| `/admin/backups` | MC | Sao lưu / khôi phục dữ liệu, xuất file `.sql` |
 
 Mật khẩu vào `/host` và `/admin`: **`atgt2026`** (đổi ở dòng `HOST_PASSWORD` trong file `.env`).
 
-Phím tắt trang MC: `→` hoặc `Space` = Tiếp, `←` = Lùi.
+Phím tắt trang MC: `→` hoặc `Space` = Tiếp, `←` = Lùi, `Ctrl+Z` = Hoàn tác.
 
 ## 3. Cài đặt trên máy mới
 
@@ -95,15 +96,14 @@ Người chơi quét mã QR trên màn chiếu.
 Database là **SQLite**: một file duy nhất `database/database.sqlite` (không đưa lên git).
 Dữ liệu câu hỏi được sao lưu thành file **`database/atgt.sql`** (có trên git).
 
-| Việc | Lệnh |
+| Việc | Lệnh / nơi làm |
 |---|---|
-| Xuất dữ liệu hiện tại ra `database/atgt.sql` | `php artisan db:export` |
-| Nạp dữ liệu từ `database/atgt.sql` | `php artisan db:import` |
+| Xuất dữ liệu hiện tại ra `database/atgt.sql` | `php artisan db:export` hoặc nút trên `/admin/backups` |
+| Nạp dữ liệu từ `database/atgt.sql` (tự sao lưu dữ liệu cũ trước) | `php artisan db:import` |
 | Về bộ câu hỏi mẫu ban đầu (xóa hết dữ liệu đã sửa) | `php artisan migrate:fresh --seed` |
 
-> ⚠️ Sau khi sửa câu hỏi trên `/admin`, nhớ chạy `php artisan db:export` rồi commit file `database/atgt.sql`
-> để mang sang máy khác.
-> Ảnh tự upload nằm trong `public/uploads/` (không lên git), nhớ copy theo nếu cần.
+> ⚠️ Sau khi sửa câu hỏi trên `/admin`, nhớ **Xuất file .sql** rồi commit `database/atgt.sql` và thư mục
+> `public/uploads/` (ảnh tự upload) để mang sang máy khác.
 
 Các bảng:
 
@@ -114,21 +114,74 @@ Các bảng:
 | `teams` | Các đội: tên, màu, điểm cộng/trừ tay |
 | `answers` | Câu trả lời của từng đội cho từng câu + điểm được chấm |
 | `game_states` | Game đang ở bước nào (1 dòng duy nhất) |
+| `snapshots` | Ảnh chụp tiến trình game trước mỗi thao tác của MC (dùng cho Hoàn tác) |
 
-## 6. Soạn câu hỏi (trang `/admin`)
+## 6. Quản lý câu hỏi (trang `/admin`)
 
-| Dạng | Cách nhập | Chấm |
-|---|---|---|
-| Trắc nghiệm A/B/C/D | Mỗi dòng 1 lựa chọn (2–6 dòng), chọn đáp án đúng | Tự động |
-| Đúng / Sai | Chọn đáp án ĐÚNG hoặc SAI | Tự động |
-| Xếp thứ tự | Nhập các mục theo **đúng thứ tự**, máy tự xáo trộn khi hiển thị | Tự động (đúng hết mới có điểm) |
-| Tự luận | Nhập gợi ý chấm (MC xem, công bố lên màn chiếu) | MC chấm tay |
+### Danh sách câu hỏi
+- **⏱ Thời lượng dự kiến** của cả game và từng vòng, tính từ thời gian các câu đang bật.
+  Màu xanh = trong khoảng 15–25 phút, vàng = ngắn quá, đỏ = dài quá.
+- **▲▼** đổi thứ tự câu · **👁/🚫** bật/tắt câu (câu tắt không xuất hiện khi chơi, không cần xóa) ·
+  **⧉** nhân bản · **✕** xóa (tự sao lưu trước khi xóa).
 
-Tùy chọn **"ảnh mờ rõ dần"** hợp với vòng đoán biển báo. Ảnh biển báo mẫu (SVG) ở `public/signs/`.
+### Soạn một câu hỏi
+Form chia 3 phần:
+1. **Thông tin chung:** vòng, thứ tự, nội dung, ảnh (tùy chọn "ảnh mờ rõ dần" cho vòng biển báo), bật/tắt.
+2. **Dạng câu hỏi & đáp án:**
+
+   | Dạng | Cách nhập đáp án | Chấm |
+   |---|---|---|
+   | 🔤 Trắc nghiệm | Mỗi lựa chọn 1 ô (2–6 ô), tích ● vào đáp án đúng | Máy tự chấm |
+   | ✅ Đúng / Sai | Bấm chọn ĐÚNG hoặc SAI | Máy tự chấm |
+   | 🔢 Xếp thứ tự | Nhập các mục theo **đúng thứ tự** (▲▼ để đổi), khi chơi máy tự xáo trộn | Máy tự chấm (đúng hết mới có điểm) |
+   | ✍️ Tự luận | Đáp án mẫu + **các tiêu chí chấm**, mỗi tiêu chí bao nhiêu điểm | MC chấm bằng cách tích tiêu chí |
+
+3. **Thời gian & điểm:** thời gian trả lời (có nút chọn nhanh 10s…90s), điểm, giải thích sau khi công bố.
+
+### Chấm câu tự luận theo tiêu chí
+Khi soạn, nhập các tiêu chí, ví dụ câu "Gặp biển STOP phải làm gì?":
+
+| Tiêu chí | Điểm |
+|---|---|
+| Nêu được phải dừng hẳn trước vạch | 1 |
+| Nêu được quan sát / nhường đường rồi mới đi | 1 |
+
+Điểm tối đa của câu = tổng các tiêu chí (tự tính).
+
+Khi chơi, trên trang MC mỗi đội có danh sách tiêu chí. MC **tích ô** tiêu chí đội đạt, điểm tự cộng.
+Có thêm nút **−/+** để cộng trừ thêm, và nút nhanh **0 điểm** / **Đạt hết**.
+Chấm lại bao nhiêu lần cũng được, điểm luôn tính lại đúng.
+Câu tự luận không nhập tiêu chí thì MC bấm thẳng số điểm.
+
+Ảnh biển báo mẫu (SVG) ở `public/signs/`, ảnh tự upload lưu ở `public/uploads/`.
 
 > Các mức phạt trong bộ câu hỏi mẫu lấy theo Nghị định 168/2024, nên đối chiếu lại với tài liệu workshop.
 
-## 7. Cấu trúc code
+## 7. Xử lý sự cố & khôi phục
+
+### Trong lúc chơi
+| Sự cố | Cách xử lý |
+|---|---|
+| Bấm nhầm Tiếp / Lùi, chấm nhầm, cộng nhầm điểm | Bấm **↶ Hoàn tác** (hoặc `Ctrl+Z`) trên trang MC. Bấm nhiều lần để lùi nhiều thao tác. |
+| Muốn quay về một thời điểm trước đó | Mở **🕘 Lịch sử / khôi phục** trên trang MC, bấm **Về đây** ở dòng mong muốn. Khôi phục nhầm thì bấm Hoàn tác. |
+| Lỡ bấm "Chơi lại từ đầu" | Bấm **Hoàn tác**, điểm và câu trả lời trở lại. |
+| Đồng hồ chạy hết mà các đội chưa kịp | Bấm **⟳ Đếm lại** để đếm lại câu hiện tại. |
+| Điện thoại một đội hết pin / bị văng ra | Dùng điện thoại khác quét QR, chọn **đúng tên đội cũ**. Câu trả lời đã gửi vẫn còn. |
+| Laptop tắt / lỡ đóng cửa sổ server | Chạy lại `start.bat`, mở lại các trang. Game tiếp tục **đúng bước đang dở**, điểm vẫn còn (lưu trong database). |
+| Wifi hỏng, điện thoại không vào được | Phát hotspot từ laptop/điện thoại. Hoặc chơi "không điện thoại": màn chiếu vẫn chạy, các đội giơ tay trả lời, MC dùng nút **+/−** để cộng điểm. |
+
+### Dữ liệu câu hỏi
+- Trước mỗi lần **xóa câu hỏi / vòng / đội**, **chơi lại từ đầu**, **khôi phục**, **nhập file .sql**,
+  hệ thống **tự sao lưu** (giữ 30 bản tự động gần nhất).
+- Vào **`/admin/backups`** để tạo bản sao lưu thủ công, **khôi phục**, tải về hoặc xóa.
+  Khôi phục cũng tự sao lưu dữ liệu hiện tại trước, nên khôi phục nhầm vẫn quay lại được.
+- Bản sao lưu lưu ở `storage/app/backups/` (chỉ trên máy này, không lên git).
+  Để mang sang máy khác, dùng **Xuất file .sql** rồi commit.
+- File ảnh upload không bị xóa khi xóa câu hỏi, để khôi phục vẫn còn ảnh.
+
+> 💡 Trước buổi workshop: tạo 1 bản sao lưu thủ công (ghi chú "truoc-workshop") và chơi thử 1 lượt.
+
+## 8. Cấu trúc code
 
 Laravel 13 + Blade + Tailwind (chạy offline) + JavaScript thuần. Không cần Node.js, không cần build.
 
@@ -138,8 +191,10 @@ Laravel 13 + Blade + Tailwind (chạy offline) + JavaScript thuần. Không cầ
 | `routes/console.php` | Lệnh `db:export` / `db:import` |
 | `app/Support/GameFlow.php` | Tiến trình game (các bước) và dữ liệu gửi cho màn hình |
 | `app/Support/Network.php` | Dò IP mạng nội bộ để tạo mã QR |
-| `app/Http/Controllers/` | Xử lý từng trang: `Play`, `Screen`, `Host`, `Admin`, `Question` |
-| `app/Models/` | `Round`, `Question`, `Team`, `Answer`, `GameState` |
+| `app/Support/Backup.php` | Sao lưu / khôi phục database (file SQLite trong `storage/app/backups/`) |
+| `app/Models/Snapshot.php` | Ảnh chụp tiến trình game cho Hoàn tác / Lịch sử |
+| `app/Http/Controllers/` | Xử lý từng trang: `Play`, `Screen`, `Host`, `Admin`, `Question`, `Backup` |
+| `app/Models/` | `Round`, `Question`, `Team`, `Answer`, `GameState`, `Snapshot` |
 | `resources/views/` | Giao diện: `screen`, `host`, `play`, `admin/*` |
 | `database/migrations/` | Cấu trúc bảng |
 | `database/seeders/DatabaseSeeder.php` | Bộ câu hỏi mẫu |

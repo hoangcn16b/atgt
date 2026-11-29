@@ -9,8 +9,15 @@ class Round extends Model
 {
     protected $fillable = ['position', 'title', 'description'];
 
+    /** Tất cả câu hỏi (kể cả câu đang tắt) - dùng cho trang quản trị. */
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class)->orderBy('position')->orderBy('id');
+    }
+
+    /** Chỉ các câu đang bật - dùng khi chơi. */
+    public function activeQuestions(): HasMany
+    {
+        return $this->questions()->where('enabled', true);
     }
 }

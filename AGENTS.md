@@ -11,6 +11,8 @@ Quy ước khi sửa code:
 - Người duy trì không biết Node.js: giữ Laravel + Blade + JavaScript thuần, Tailwind offline (`public/vendor/`). Không thêm bước build (Vite/npm).
 - Database SQLite (`database/database.sqlite`, không lên git). Dữ liệu câu hỏi sao lưu ở `database/atgt.sql` (`php artisan db:export` / `db:import`).
 - Đồng bộ thời gian thực bằng polling mỗi giây (không dùng WebSocket). Logic tiến trình game ở `app/Support/GameFlow.php`.
+- Thao tác MC làm đổi game phải gọi `Snapshot::take()` trước (để Hoàn tác). Thao tác xóa dữ liệu phải gọi `Backup::create(..., true)` trước.
+- Thêm cột/bảng mới: tạo migration mới, không sửa migration cũ. Sau khi đổi dữ liệu mẫu, chạy `php artisan db:export`.
 - Comment và giao diện viết bằng tiếng Việt.
 
 ---

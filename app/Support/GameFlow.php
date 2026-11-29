@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\GameState;
 use App\Models\Question;
 use App\Models\Round;
+use App\Models\Snapshot;
 use App\Models\Team;
 
 /**
@@ -21,12 +22,12 @@ class GameFlow
     {
         $steps = [['phase' => 'lobby', 'round_id' => null, 'question_id' => null]];
 
-        $rounds = Round::with('questions')->orderBy('position')->orderBy('id')->get();
+        $rounds = Round::with('activeQuestions')->orderBy('position')->orderBy('id')->get();
 
         foreach ($rounds as $round) {
             $steps[] = ['phase' => 'round_intro', 'round_id' => $round->id, 'question_id' => null];
 
-            foreach ($round->questions as $question) {
+            foreach ($round->activeQuestions as $question) {
                 $steps[] = ['phase' => 'question', 'round_id' => $round->id, 'question_id' => $question->id];
                 $steps[] = ['phase' => 'reveal', 'round_id' => $round->id, 'question_id' => $question->id];
             }
@@ -117,7 +118,7 @@ class GameFlow
         ];
 
         if ($question && in_array($phase, ['question', 'reveal'])) {
-            $siblings = $question->round->questions->pluck('id')->values();
+            $siblings = $question->round->activeQuestions->pluck('id')->values();
 
             $data['question'] = [
                 'id' => $question->id,
@@ -163,10 +164,19 @@ class GameFlow
             $data['step_count'] = count($steps);
             $data['steps'] = self::stepLabels($steps);
 
+            // Lịch sử để Hoàn tác / khôi phục
+            $data['snapshots'] = Snapshot::orderByDesc('id')->limit(30)->get()->map(fn (Snapshot $s) => [
+                'id' => $s->id,
+                'label' => $s->label,
+                'time' => $s->created_at->format('H:i:s'),
+                'scores' => $s->scoresText(),
+            ])->values();
+
             if ($question) {
                 $data['host'] = [
                     'answer' => $question->answerText(),
                     'explanation' => $question->explanation,
+                    'rubric' => $question->rubric ?? [],
                     'answers' => $teams->map(function (Team $t) use ($answers, $question) {
                         $a = $answers->get($t->id);
 
@@ -177,6 +187,8 @@ class GameFlow
                             'answer_id' => $a?->id,
                             'content' => $a ? $question->formatAnswer($a->content) : null,
                             'points' => $a?->points_awarded,
+                            'rubric_checked' => $a?->rubric_checked ?? [],
+                            'extra_points' => $a?->extra_points ?? 0,
                         ];
                     })->values(),
                 ];
@@ -186,15 +198,24 @@ class GameFlow
         return $data;
     }
 
+    /** Tên bước hiện tại, ví dụ "❓ Câu 2: hỏi" (dùng để ghi lịch sử). */
+    public static function currentLabel(): string
+    {
+        $steps = self::steps();
+        $label = self::stepLabels($steps)[self::currentIndex(GameState::current(), $steps)] ?? '';
+
+        return trim($label);
+    }
+
     /** Tên dễ đọc của từng bước (cho menu "Nhảy tới" của MC). */
     private static function stepLabels(array $steps): array
     {
         $rounds = Round::pluck('title', 'id');
-        $questions = Question::with('round')->get()->keyBy('id');
+        $questions = Question::with('round.activeQuestions')->get()->keyBy('id');
 
         return array_map(function ($s) use ($rounds, $questions) {
             $q = $s['question_id'] ? $questions->get($s['question_id']) : null;
-            $qNum = $q ? ' Câu '.($q->round->questions->pluck('id')->search($q->id) + 1) : '';
+            $qNum = $q ? ' Câu '.($q->round->activeQuestions->pluck('id')->search($q->id) + 1) : '';
 
             return match ($s['phase']) {
                 'lobby' => 'Phòng chờ',

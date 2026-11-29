@@ -17,14 +17,31 @@ class Question extends Model
     ];
 
     protected $fillable = [
-        'round_id', 'position', 'type', 'content', 'image', 'blur_reveal',
-        'options', 'answer', 'explanation', 'points', 'time_limit',
+        'round_id', 'position', 'enabled', 'type', 'content', 'image', 'blur_reveal',
+        'options', 'answer', 'rubric', 'explanation', 'points', 'time_limit',
     ];
 
     protected $casts = [
         'options' => 'array',
+        'rubric' => 'array',
         'blur_reveal' => 'boolean',
+        'enabled' => 'boolean',
     ];
+
+    /**
+     * Tính điểm câu tự luận từ các tiêu chí MC đã tích + điểm cộng/trừ thêm.
+     */
+    public function rubricScore(array $checked, int $extra = 0): int
+    {
+        $sum = 0;
+        foreach ($this->rubric ?? [] as $i => $criterion) {
+            if (in_array($i, $checked, true)) {
+                $sum += (int) $criterion['points'];
+            }
+        }
+
+        return $sum + $extra;
+    }
 
     public function round(): BelongsTo
     {

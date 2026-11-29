@@ -34,10 +34,11 @@
                 <div id="timer" class="text-4xl font-black tabular-nums w-16 text-center"></div>
                 <button onclick="act('/host/restart-timer')" class="bg-slate-200 rounded-lg px-3 py-2 text-sm">⟳ Đếm lại</button>
             </div>
+            <button onclick="undo()" class="bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl px-4 py-4 font-bold" title="Ctrl+Z">↶ Hoàn tác</button>
             <select id="stepSelect" onchange="act('/host/goto', { index: this.value })"
                 class="ml-auto border rounded-lg px-3 py-2 max-w-full sm:max-w-xs font-mono text-sm"></select>
         </div>
-        <p class="text-xs text-slate-400 mt-2">Phím tắt: <b>→</b> hoặc <b>Space</b> = Tiếp, <b>←</b> = Lùi</p>
+        <p class="text-xs text-slate-400 mt-2">Phím tắt: <b>→</b> hoặc <b>Space</b> = Tiếp, <b>←</b> = Lùi, <b>Ctrl+Z</b> = Hoàn tác</p>
     </div>
 
     <div class="grid lg:grid-cols-3 gap-4">
@@ -47,11 +48,20 @@
             <div id="answers" class="bg-white rounded-2xl shadow p-4 hidden"></div>
         </div>
 
-        {{-- Điểm các đội --}}
-        <div class="bg-white rounded-2xl shadow p-4 h-fit">
-            <h2 class="font-bold text-lg mb-3">🏆 Điểm các đội</h2>
-            <div id="teams" class="space-y-2"></div>
-            <p class="text-xs text-slate-400 mt-3">+/− để cộng trừ điểm tay (thưởng, phạt…)</p>
+        <div class="space-y-4">
+            {{-- Điểm các đội --}}
+            <div class="bg-white rounded-2xl shadow p-4">
+                <h2 class="font-bold text-lg mb-3">🏆 Điểm các đội</h2>
+                <div id="teams" class="space-y-2"></div>
+                <p class="text-xs text-slate-400 mt-3">+/− để cộng trừ điểm tay (thưởng, phạt…)</p>
+            </div>
+
+            {{-- Lịch sử thao tác --}}
+            <details class="bg-white rounded-2xl shadow p-4">
+                <summary class="font-bold text-lg cursor-pointer">🕘 Lịch sử / khôi phục</summary>
+                <p class="text-xs text-slate-500 mt-2 mb-2">Mỗi dòng là trạng thái game <b>ngay trước</b> thao tác đó. Bấm "Về đây" để quay lại thời điểm ấy.</p>
+                <div id="history" class="divide-y text-sm max-h-96 overflow-y-auto"></div>
+            </details>
         </div>
     </div>
 
@@ -73,6 +83,7 @@
         if (changed) render(state);
         renderTeams(state);
         renderAnswers(state);  // câu trả lời đến liên tục nên luôn vẽ lại
+        renderHistory(state);
     });
 
     setInterval(() => {
@@ -91,18 +102,55 @@
             const state = await api(url, body);
             current = state;
             if (state.phase === 'question') Timer.set(state.remaining, state.question.time_limit);
-            render(state); renderTeams(state); renderAnswers(state);
+            render(state); renderTeams(state); renderAnswers(state); renderHistory(state);
             poller.refresh();
         } catch (e) { alert(e.message); }
     }
 
     function resetGame() {
-        if (confirm('Xóa hết câu trả lời và điểm, quay về phòng chờ?')) act('/host/reset');
+        if (confirm('Xóa hết câu trả lời và điểm, quay về phòng chờ?\n(Có thể Hoàn tác nếu bấm nhầm)')) act('/host/reset');
+    }
+
+    // Hoàn tác thao tác gần nhất
+    function undo() {
+        const last = current?.snapshots?.[0];
+        if (!last) return alert('Không còn gì để hoàn tác');
+        if (confirm(`Hoàn tác: "${last.label}"?`)) act('/host/undo');
+    }
+
+    // Quay về một thời điểm trong lịch sử
+    function restoreSnapshot(id) {
+        const x = current.snapshots.find(s => s.id === id);
+        if (confirm(`Quay về trạng thái lúc ${x.time}, ngay trước "${x.label}"?\n(Có thể Hoàn tác lại nếu chọn nhầm)`)) act('/host/restore/' + id);
+    }
+
+    // Chấm câu tự luận theo tiêu chí: gửi các ô đã tích + điểm cộng/trừ thêm
+    function gradeRubric(answerId, extraDelta = 0) {
+        const rubric = [...document.querySelectorAll(`[data-rubric="${answerId}"]:checked`)].map(c => parseInt(c.value));
+        const extra = (parseInt(document.getElementById('extra-' + answerId)?.dataset.value) || 0) + extraDelta;
+        act('/host/grade', { answer_id: answerId, rubric, extra });
+    }
+
+    function renderHistory(s) {
+        const el = document.getElementById('history');
+        const key = JSON.stringify(s.snapshots.map(x => x.id));
+        if (el.dataset.key === key) return;
+        el.dataset.key = key;
+        el.innerHTML = s.snapshots.length ? s.snapshots.map(x => `
+            <div class="py-2 flex gap-2 items-start">
+                <span class="font-mono text-xs text-slate-400 pt-0.5">${x.time}</span>
+                <div class="flex-1 min-w-0">
+                    <div>${esc(x.label)}</div>
+                    <div class="text-xs text-slate-500">${esc(x.scores)}</div>
+                </div>
+                <button onclick="restoreSnapshot(${x.id})" class="text-xs text-blue-600 shrink-0">Về đây</button>
+            </div>`).join('') : '<p class="text-slate-400 py-2">Chưa có thao tác nào.</p>';
     }
 
     // Phím tắt
     document.addEventListener('keydown', (e) => {
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return; }
         if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); act('/host/next'); }
         if (e.key === 'ArrowLeft') { e.preventDefault(); act('/host/prev'); }
     });
@@ -133,6 +181,7 @@
                     <div class="text-xs text-green-700 font-semibold">ĐÁP ÁN (chỉ MC thấy)</div>
                     <div class="font-bold text-green-900">${nl2br(s.host.answer)}</div>
                     ${s.host.explanation ? `<div class="text-sm text-slate-600 mt-1">${nl2br(s.host.explanation)}</div>` : ''}
+                    ${s.host.rubric?.length ? `<div class="text-sm mt-2"><b>Tiêu chí chấm:</b> ${s.host.rubric.map(r => `${esc(r.text)} (+${r.points})`).join(' · ')}</div>` : ''}
                 </div>`;
         } else if (s.phase === 'round_intro' && s.round?.description) {
             html += `<div class="text-slate-600 mt-2">${nl2br(s.round.description)}</div>`;
@@ -156,6 +205,8 @@
 
         const q = s.question;
         const isEssay = q.type === 'essay';
+        const rubric = s.host.rubric || [];
+        const hasRubric = isEssay && rubric.length > 0;
         const answered = s.host.answers.filter(a => a.content !== null).length;
 
         el.innerHTML = `
@@ -163,11 +214,36 @@
                 <h2 class="font-bold text-lg">📝 Câu trả lời của các đội</h2>
                 <span class="text-sm text-slate-500">${answered}/${s.host.answers.length} đội đã trả lời</span>
             </div>
-            ${isEssay ? '<p class="text-sm text-amber-700 bg-amber-50 rounded-lg p-2 mb-3">Câu tự luận: bấm số điểm để chấm cho từng đội.</p>' : ''}
+            ${isEssay ? `<p class="text-sm text-amber-700 bg-amber-50 rounded-lg p-2 mb-3">Câu tự luận: ${hasRubric
+                ? 'tích các tiêu chí đội đạt được, điểm tự cộng. Dùng −/+ để cộng trừ thêm nếu cần.'
+                : 'bấm số điểm để chấm cho từng đội.'}</p>` : ''}
             <div class="divide-y">
             ${s.host.answers.map(a => {
                 let grade = '';
-                if (a.answer_id) {
+                if (a.answer_id && hasRubric) {
+                    // Chấm theo tiêu chí: tích ô + cộng/trừ thêm
+                    const checks = rubric.map((r, i) => `
+                        <label class="flex items-center gap-2 py-1 cursor-pointer">
+                            <input type="checkbox" class="w-5 h-5 accent-green-600" data-rubric="${a.answer_id}" value="${i}"
+                                ${a.rubric_checked.includes(i) ? 'checked' : ''} onchange="gradeRubric(${a.answer_id})">
+                            <span class="flex-1">${esc(r.text)}</span>
+                            <span class="text-sm font-semibold text-slate-500">+${r.points}</span>
+                        </label>`).join('');
+                    grade = `
+                        <div class="bg-slate-50 rounded-lg p-3">
+                            ${checks}
+                            <div class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t">
+                                <span class="text-sm">Cộng/trừ thêm:</span>
+                                <button onclick="gradeRubric(${a.answer_id}, -1)" class="w-8 h-8 rounded-lg bg-red-100 text-red-700 font-bold">−</button>
+                                <span class="font-bold w-8 text-center" id="extra-${a.answer_id}" data-value="${a.extra_points}">${a.extra_points > 0 ? '+' : ''}${a.extra_points}</span>
+                                <button onclick="gradeRubric(${a.answer_id}, 1)" class="w-8 h-8 rounded-lg bg-green-100 text-green-700 font-bold">+</button>
+                                <span class="ml-auto flex gap-2">
+                                    <button onclick="act('/host/grade', {answer_id:${a.answer_id}, rubric:[], extra:0})" class="text-xs bg-white border rounded px-2 py-1">0 điểm</button>
+                                    <button onclick="act('/host/grade', {answer_id:${a.answer_id}, rubric:${JSON.stringify(rubric.map((_, i) => i))}, extra:0})" class="text-xs bg-white border rounded px-2 py-1">Đạt hết</button>
+                                </span>
+                            </div>
+                        </div>`;
+                } else if (a.answer_id) {
                     // Nút chấm nhanh 0..điểm tối đa
                     const btns = [];
                     for (let p = 0; p <= Math.min(q.points, 10); p++) {

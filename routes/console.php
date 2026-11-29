@@ -67,8 +67,14 @@ Artisan::command('db:import {file=database/atgt.sql}', function (string $file) {
         return 0;
     }
 
-    // Đảm bảo các bảng mặc định của Laravel (session, cache...) đã có
+    // Đảm bảo đủ các bảng (session, cache, snapshots...)
     $this->call('migrate', ['--force' => true]);
+
+    // Sao lưu dữ liệu hiện tại trước khi thay thế (nếu đã có dữ liệu)
+    if (DB::table('questions')->exists()) {
+        $name = \App\Support\Backup::create('truoc-khi-nhap-sql', true);
+        $this->line("Đã sao lưu dữ liệu cũ: storage/app/backups/$name");
+    }
 
     DB::unprepared(file_get_contents($path));
     $this->info("Đã nhập dữ liệu từ $file");
