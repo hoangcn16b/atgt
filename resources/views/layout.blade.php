@@ -62,9 +62,17 @@
          */
         function startPolling(url, onState, interval = 1000) {
             let lastKey = null;
+            let reloadToken = null;
             async function tick() {
                 try {
                     const state = await api(url);
+
+                    // MC bấm "Tải lại mọi màn hình" -> mã đổi -> tải lại trang
+                    if (state.reload !== null && state.reload !== undefined) {
+                        if (reloadToken === null) reloadToken = state.reload;
+                        else if (reloadToken !== state.reload) { location.reload(); return; }
+                    }
+
                     const key = state.version + '|' + state.phase + '|' + (state.question?.id ?? '');
                     onState(state, key !== lastKey);
                     lastKey = key;

@@ -87,6 +87,7 @@ class HostController extends Controller
     {
         $state = GameState::current();
         if ($state->phase === 'question') {
+            Snapshot::take('Bấm Đếm lại (lúc đang ở: '.GameFlow::currentLabel().')');
             $state->change(['question_started_at' => now()]);
         }
 
@@ -145,6 +146,28 @@ class HostController extends Controller
 
         $team->increment('bonus', $data['delta']);
         GameState::current()->change([]);
+
+        return GameFlow::payload('host');
+    }
+
+    /**
+     * Mở khóa đội: nhả điện thoại đang giữ đội, để đội dùng máy khác vào lại
+     * (khi điện thoại hết pin, bị hỏng...). Câu trả lời và điểm của đội vẫn giữ nguyên.
+     */
+    public function release(Request $request)
+    {
+        $data = $request->validate(['team_id' => 'required|exists:teams,id']);
+
+        Team::whereKey($data['team_id'])->update(['device_token' => null, 'device_seen_at' => null]);
+        GameState::current()->change([]);
+
+        return GameFlow::payload('host');
+    }
+
+    /** Yêu cầu tất cả điện thoại và màn chiếu tải lại trang. */
+    public function reloadAll()
+    {
+        GameState::requestReload();
 
         return GameFlow::payload('host');
     }

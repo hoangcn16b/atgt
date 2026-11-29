@@ -1,7 +1,7 @@
 @extends('layout')
 
 @section('title', 'Màn hình trình chiếu')
-@section('body_class', 'bg-slate-900 text-white overflow-hidden')
+@section('body_class', 'bg-slate-900 text-white overflow-x-hidden')
 
 @push('head')
 <style>
@@ -20,7 +20,7 @@
 @endpush
 
 @section('content')
-<div class="road-bg min-h-screen flex flex-col">
+<div class="road-bg h-screen flex flex-col">
     <div class="stripe"></div>
 
     {{-- Thanh trên: tên vòng + câu số mấy + đồng hồ --}}
@@ -38,12 +38,16 @@
     </header>
 
     {{-- Nội dung chính --}}
-    <main id="main" class="flex-1 flex flex-col px-10 pb-6"></main>
+    <main id="main" class="flex-1 min-h-0 overflow-y-auto flex flex-col px-10 pb-4"></main>
 
     {{-- Thanh dưới: các đội --}}
     <footer id="teamsBar" class="flex justify-center gap-4 px-10 pb-6"></footer>
 
     <div id="offline" class="hidden fixed bottom-4 right-4 bg-red-600 px-4 py-2 rounded-lg">⚠ Mất kết nối server</div>
+
+    {{-- Nút tải lại: mờ ở góc, rê chuột vào mới rõ (để không vướng khi trình chiếu) --}}
+    <button onclick="location.reload()" title="Tải lại màn chiếu"
+        class="fixed top-3 right-3 opacity-20 hover:opacity-100 bg-slate-700 rounded-lg px-3 py-1 text-sm transition">⟳ Tải lại</button>
 </div>
 @endsection
 
@@ -76,6 +80,31 @@
         }
     }, 100);
 
+    /**
+     * Tự thu nhỏ chữ cho vừa màn hình (nội dung dài: ảnh + 4 đáp án + giải thích).
+     * Mọi cỡ chữ/khoảng cách tính theo "rem", nên giảm cỡ chữ gốc là cả trang nhỏ lại.
+     * Nếu nhỏ hết mức vẫn chưa vừa thì vùng giữa có thanh cuộn.
+     */
+    function fitToScreen() {
+        const root = document.documentElement;
+        let size = 16;
+        root.style.fontSize = size + 'px';
+        const shrink = () => {
+            while (main.scrollHeight > main.clientHeight + 2 && size > 10) {
+                size -= 0.5;
+                root.style.fontSize = size + 'px';
+            }
+        };
+        // Chờ trình duyệt vẽ xong rồi mới đo (đo thêm lần nữa sau 0.3s cho chắc)
+        requestAnimationFrame(shrink);
+        setTimeout(shrink, 300);
+        // Ảnh tải xong mới biết kích thước thật -> đo lại
+        main.querySelectorAll('img').forEach(img => {
+            if (!img.complete) img.addEventListener('load', fitToScreen, { once: true });
+        });
+    }
+    window.addEventListener('resize', () => fitToScreen());
+
     // ===== Vẽ màn hình theo từng giai đoạn =====
     function render(s) {
         const topbar = document.getElementById('topbar');
@@ -91,6 +120,7 @@
         const views = { lobby, round_intro: roundIntro, question, reveal: question, scoreboard, end };
         main.innerHTML = '';
         (views[s.phase] || lobby)(s);
+        fitToScreen();
     }
 
     function lobby(s) {
@@ -187,12 +217,12 @@
 
         const image = q.image ? `
             <div class="flex justify-center mb-6">
-                <img id="qImage" src="${q.image}" class="max-h-[42vh] rounded-2xl shadow-2xl bg-white object-contain"
+                <img id="qImage" src="${q.image}" class="${isReveal ? "max-h-[24vh]" : "max-h-[42vh]"} rounded-2xl shadow-2xl bg-white object-contain"
                      style="${q.blur_reveal && !isReveal ? 'filter:blur(40px)' : ''}; transition: filter .15s linear">
             </div>` : '';
 
         main.innerHTML = `
-            <div class="flex-1 flex flex-col justify-center fade-in max-w-7xl w-full mx-auto">
+            <div class="my-auto py-2 flex flex-col fade-in max-w-7xl w-full mx-auto">
                 <h2 class="text-5xl font-bold text-center leading-snug mb-8">${nl2br(q.content)}</h2>
                 ${image}
                 ${body}

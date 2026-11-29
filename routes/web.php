@@ -54,6 +54,8 @@ Route::middleware('host')->group(function () {
     Route::post('/host/adjust', [HostController::class, 'adjust']);
     Route::post('/host/reset', [HostController::class, 'reset']);
     Route::post('/host/undo', [HostController::class, 'undo']);
+    Route::post('/host/release', [HostController::class, 'release']);
+    Route::post('/host/reload-all', [HostController::class, 'reloadAll']);
     Route::post('/host/restore/{snapshot}', [HostController::class, 'restore']);
 
     // Sao lưu / khôi phục dữ liệu

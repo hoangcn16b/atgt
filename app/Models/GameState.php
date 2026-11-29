@@ -41,6 +41,28 @@ class GameState extends Model
         return max(0, (int) ceil($this->question->time_limit - $elapsed));
     }
 
+    /**
+     * Báo cho mọi màn hình vẽ lại (dùng khi sửa câu hỏi / vòng / đội trong trang quản trị).
+     */
+    public static function bump(): void
+    {
+        self::current()->increment('version');
+    }
+
+    /**
+     * Yêu cầu mọi màn hình (điện thoại, màn chiếu) tải lại trang.
+     * Mỗi lần gọi đổi một mã mới, màn hình nào thấy mã khác lần trước sẽ tự tải lại.
+     */
+    public static function requestReload(): void
+    {
+        \Illuminate\Support\Facades\Cache::forever('atgt_reload', (string) now()->getTimestampMs());
+    }
+
+    public static function reloadToken(): string
+    {
+        return (string) \Illuminate\Support\Facades\Cache::get('atgt_reload', '0');
+    }
+
     /** Lưu thay đổi và báo cho các màn hình biết trạng thái đã đổi. */
     public function change(array $attributes): void
     {

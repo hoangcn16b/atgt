@@ -34,10 +34,22 @@ Artisan::command('db:export {file=database/atgt.sql}', function (string $file) {
         $lines[] = "DROP TABLE IF EXISTS \"$table\";";
         $lines[] = $schema->sql.';';
 
-        // Dữ liệu
-        $rows = DB::table($table)->orderBy('id')->get();
+        // Dữ liệu. File .sql chỉ mang NỘI DUNG (vòng, câu hỏi, đội), không mang tiến trình chơi:
+        // bỏ câu trả lời, game luôn bắt đầu ở phòng chờ.
+        // (Muốn giữ cả tiến trình thì dùng Sao lưu ở trang /admin/backups)
+        $rows = $table === 'answers' ? collect() : DB::table($table)->orderBy('id')->get();
+        if ($table === 'game_states') {
+            $rows = $rows->map(fn ($r) => (object) array_merge((array) $r, [
+                'phase' => 'lobby', 'round_id' => null, 'question_id' => null, 'question_started_at' => null,
+            ]));
+        }
         foreach ($rows as $row) {
             $row = (array) $row;
+            // Không xuất mã điện thoại đang giữ đội (sang máy khác các đội phải chọn lại)
+            if ($table === 'teams') {
+                $row['device_token'] = null;
+                $row['device_seen_at'] = null;
+            }
             $columns = implode(', ', array_map(fn ($c) => "\"$c\"", array_keys($row)));
             $values = implode(', ', array_map(
                 fn ($v) => $v === null ? 'NULL' : (is_int($v) || is_float($v) ? $v : $pdo->quote((string) $v)),

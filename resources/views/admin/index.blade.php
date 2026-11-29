@@ -42,7 +42,7 @@
         <p class="text-xs text-slate-400 w-full">
             Mục tiêu 15–25 phút. Cách tính: thời gian trả lời từng câu + {{ \App\Http\Controllers\AdminController::SECONDS_REVEAL }}s công bố mỗi câu
             + giới thiệu, bảng điểm mỗi vòng + {{ \App\Http\Controllers\AdminController::SECONDS_OPENING / 60 }} phút mở màn, kết thúc.
-            Muốn rút ngắn: tắt bớt câu (nút 👁) hoặc giảm thời gian.
+            Muốn rút ngắn: tắt bớt câu (nút <b>Tắt</b>) hoặc giảm thời gian.
         </p>
     </div>
 
@@ -102,15 +102,22 @@
                                         @endif
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-2 text-sm shrink-0">
+                                <div class="flex flex-wrap justify-end items-center gap-2 text-sm shrink-0">
                                     <form method="POST" action="/admin/questions/{{ $q->id }}/toggle">@csrf
-                                        <button title="{{ $q->enabled ? 'Tắt (ẩn khi chơi)' : 'Bật lại' }}">{{ $q->enabled ? '👁' : '🚫' }}</button>
+                                        @if ($q->enabled)
+                                            <button class="border border-slate-300 bg-white hover:bg-slate-100 rounded-lg px-3 py-1.5" title="Tạm ẩn câu này khi chơi">🚫 Tắt</button>
+                                        @else
+                                            <button class="border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg px-3 py-1.5 font-semibold" title="Dùng lại câu này khi chơi">✔ Bật</button>
+                                        @endif
                                     </form>
-                                    <a href="/admin/questions/{{ $q->id }}/edit" class="text-blue-600">Sửa</a>
-                                    <form method="POST" action="/admin/questions/{{ $q->id }}/duplicate">@csrf<button class="text-slate-600" title="Nhân bản">⧉</button></form>
-                                    <form method="POST" action="/admin/questions/{{ $q->id }}" onsubmit="return confirm('Xóa câu hỏi này?\n(Hệ thống sẽ tự sao lưu trước khi xóa)')">
+                                    <a href="/admin/questions/{{ $q->id }}/edit" class="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-3 py-1.5 font-semibold">✏ Sửa</a>
+                                    <form method="POST" action="/admin/questions/{{ $q->id }}/duplicate">@csrf
+                                        <button class="border border-slate-300 bg-white hover:bg-slate-100 rounded-lg px-3 py-1.5" title="Tạo bản sao để soạn câu tương tự">⧉ Nhân bản</button>
+                                    </form>
+                                    {{-- Nút xóa tách xa ra một chút để tránh bấm nhầm --}}
+                                    <form method="POST" action="/admin/questions/{{ $q->id }}" class="ml-2" onsubmit="return confirm('Xóa câu hỏi này?\n(Hệ thống sẽ tự sao lưu trước khi xóa)')">
                                         @csrf @method('DELETE')
-                                        <button class="text-red-600" title="Xóa">✕</button>
+                                        <button class="border border-red-300 text-red-600 hover:bg-red-50 rounded-lg px-3 py-1.5" title="Xóa câu hỏi">🗑 Xóa</button>
                                     </form>
                                 </div>
                             </div>
@@ -168,8 +175,8 @@
             <div class="bg-white rounded-2xl shadow p-4 text-sm text-slate-600 space-y-1">
                 <h2 class="font-bold text-base text-slate-800 mb-2">Chú thích</h2>
                 <div>▲▼ đổi thứ tự câu trong vòng</div>
-                <div>👁 đang dùng · 🚫 đang tắt (không xuất hiện khi chơi)</div>
-                <div>⧉ nhân bản câu hỏi</div>
+                <div><b>Tắt</b>: tạm ẩn câu khi chơi (câu tắt hiện mờ, bấm <b>Bật</b> để dùng lại)</div>
+                <div><b>Nhân bản</b>: tạo bản sao để soạn câu tương tự</div>
                 <div>Xóa câu / vòng / đội đều được <b>tự sao lưu</b> trước.</div>
             </div>
         </div>

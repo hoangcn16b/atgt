@@ -98,6 +98,8 @@ class GameFlow
         $hideQuestionId = ($phase === 'question' && $role !== 'host') ? $question?->id : null;
 
         $data = [
+            // Mã tải lại: MC bấm "Tải lại mọi màn hình" thì mã đổi, điện thoại & màn chiếu tự tải lại
+            'reload' => $role === 'host' ? null : GameState::reloadToken(),
             'version' => $state->version,
             'phase' => $phase,
             'remaining' => $state->remainingSeconds(),
@@ -113,6 +115,7 @@ class GameFlow
                 'color' => $t->color,
                 'score' => $t->totalScore($hideQuestionId),
                 'bonus' => $t->bonus,
+                'device' => $t->deviceStatus(),   // none | online | offline
                 'answered' => $answers->has($t->id),
             ])->values(),
         ];

@@ -11,21 +11,40 @@
             <div class="text-6xl mb-3">🚦</div>
             <h1 class="text-3xl font-black">AN TOÀN <span class="text-yellow-400">GIAO THÔNG</span></h1>
             <p class="text-slate-400 mt-2">Chọn đội của bạn</p>
+            <p class="text-slate-500 text-sm mt-1">Mỗi đội chỉ dùng <b>1 điện thoại</b></p>
         </div>
+        @if (session('error'))
+            <div class="bg-red-600/90 rounded-xl p-3 mb-4 text-center">{{ session('error') }}</div>
+        @endif
         <div class="space-y-3">
             @forelse ($teams as $t)
-                <form method="POST" action="/play/join">
-                    @csrf
-                    <input type="hidden" name="team_id" value="{{ $t->id }}">
-                    <button class="w-full rounded-2xl py-5 text-2xl font-bold shadow-lg active:scale-95 transition" style="background: {{ $t->color }}">
-                        {{ $t->name }}
-                    </button>
-                </form>
+                @if ($t->isClaimed())
+                    <div class="w-full rounded-2xl py-4 text-center opacity-40 border-2 border-dashed" style="border-color: {{ $t->color }}">
+                        <div class="text-2xl font-bold">{{ $t->name }}</div>
+                        <div class="text-sm">🔒 Đã có điện thoại tham gia</div>
+                    </div>
+                @else
+                    <form method="POST" action="/play/join" onsubmit="return confirm('Vào đội này?\nSau khi trò chơi bắt đầu sẽ không đổi đội được nữa.')">
+                        @csrf
+                        <input type="hidden" name="team_id" value="{{ $t->id }}">
+                        <button class="w-full rounded-2xl py-5 text-2xl font-bold shadow-lg active:scale-95 transition" style="background: {{ $t->color }}">
+                            {{ $t->name }}
+                        </button>
+                    </form>
+                @endif
             @empty
                 <p class="text-center text-slate-400">Chưa có đội nào. Nhờ MC tạo đội trong trang quản trị.</p>
             @endforelse
         </div>
+        <div class="text-center mt-6">
+            <button type="button" onclick="location.reload()" class="bg-slate-700 rounded-lg px-4 py-2 font-semibold">⟳ Tải lại</button>
+        </div>
+        <p class="text-center text-slate-500 text-xs mt-3">Trang tự cập nhật. Đội của bạn bị khóa nhầm? Nhờ MC bấm "Mở khóa".</p>
     </div>
+    <script>
+        // Tự tải lại để thấy đội nào vừa có/hết người giữ
+        setTimeout(() => location.reload(), 5000);
+    </script>
 @else
     {{-- ===== Màn hình chơi ===== --}}
     <div class="max-w-md mx-auto min-h-screen flex flex-col">
@@ -33,12 +52,16 @@
             <div class="font-bold text-xl">{{ $team->name }}</div>
             <div class="flex items-center gap-3">
                 <span id="score" class="bg-black/25 rounded-lg px-3 py-1 font-bold tabular-nums"></span>
-                <form method="POST" action="/play/leave" onsubmit="return confirm('Đổi sang đội khác?')">
+                <button type="button" onclick="reloadPage()" class="bg-black/25 rounded-lg px-3 py-1 font-bold" title="Tải lại trang">⟳</button>
+                <form method="POST" action="/play/leave" id="leaveForm" class="{{ $canLeave ? '' : 'hidden' }}" onsubmit="return confirm('Rời đội này để chọn đội khác?')">
                     @csrf
                     <button class="text-sm underline opacity-80">Đổi đội</button>
                 </form>
             </div>
         </header>
+        @if (session('error'))
+            <div class="bg-red-600/90 p-3 text-center text-sm">{{ session('error') }}</div>
+        @endif
 
         <div id="timerWrap" class="hidden px-4 pt-3">
             <div class="flex items-center gap-3">
@@ -66,6 +89,12 @@
     let orderList = [];   // thứ tự đang xếp (câu xếp thứ tự)
 
     startPolling('/play/state', (state, changed) => {
+        // MC vừa mở khóa đội -> máy này không còn thuộc đội, quay về trang chọn đội
+        if (state.my_team_id !== TEAM_ID) { location.reload(); return; }
+
+        // Chỉ hiện nút "Đổi đội" khi đang ở phòng chờ
+        document.getElementById('leaveForm').classList.toggle('hidden', !state.can_leave);
+
         const myTeam = state.teams.find(t => t.id === TEAM_ID);
         document.getElementById('score').textContent = (myTeam?.score ?? 0) + ' điểm';
 
@@ -94,6 +123,13 @@
         main.querySelectorAll('[data-answer]').forEach(b => b.disabled = left <= 0);
         document.getElementById('timeUp')?.classList.toggle('hidden', left > 0);
     }, 200);
+
+    // Tải lại trang (đáp án đã gửi vẫn còn; chỉ hỏi lại nếu đang gõ tự luận dở mà chưa gửi)
+    function reloadPage() {
+        const essay = document.getElementById('essay');
+        const unsent = essay && essay.value.trim() && essay.value.trim() !== (current?.my_answer?.content ?? '');
+        if (!unsent || confirm('Câu trả lời đang gõ chưa gửi sẽ bị mất. Vẫn tải lại?')) location.reload();
+    }
 
     function toast(msg) {
         const t = document.getElementById('toast');

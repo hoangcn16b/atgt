@@ -10,6 +10,7 @@
         <div class="flex flex-wrap gap-2 text-sm">
             <a href="/screen" target="_blank" class="bg-slate-800 text-white rounded-lg px-3 py-2">🖥 Mở màn chiếu</a>
             <a href="/admin" class="bg-white border rounded-lg px-3 py-2">⚙ Quản lý câu hỏi / đội</a>
+            <button onclick="reloadAll()" class="bg-white border rounded-lg px-3 py-2" title="Điện thoại các đội và màn chiếu cùng tải lại trang">⟳ Tải lại mọi màn hình</button>
             <button onclick="resetGame()" class="bg-white border border-red-300 text-red-600 rounded-lg px-3 py-2">↺ Chơi lại từ đầu</button>
             <form method="POST" action="/logout">@csrf<button class="bg-white border rounded-lg px-3 py-2">Đăng xuất</button></form>
         </div>
@@ -32,7 +33,7 @@
             </button>
             <div id="timerBox" class="hidden flex items-center gap-2">
                 <div id="timer" class="text-4xl font-black tabular-nums w-16 text-center"></div>
-                <button onclick="act('/host/restart-timer')" class="bg-slate-200 rounded-lg px-3 py-2 text-sm">⟳ Đếm lại</button>
+                <button onclick="restartTimer()" class="bg-slate-200 rounded-lg px-3 py-2 text-sm">⟳ Đếm lại</button>
             </div>
             <button onclick="undo()" class="bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl px-4 py-4 font-bold" title="Ctrl+Z">↶ Hoàn tác</button>
             <select id="stepSelect" onchange="act('/host/goto', { index: this.value })"
@@ -109,6 +110,29 @@
 
     function resetGame() {
         if (confirm('Xóa hết câu trả lời và điểm, quay về phòng chờ?\n(Có thể Hoàn tác nếu bấm nhầm)')) act('/host/reset');
+    }
+
+    // Tải lại toàn bộ điện thoại + màn chiếu
+    function reloadAll() {
+        if (confirm('Tải lại trang trên TẤT CẢ điện thoại các đội và màn chiếu?\nĐiểm, đáp án đã gửi và bước hiện tại vẫn giữ nguyên.\n(Câu tự luận đang gõ dở mà chưa gửi sẽ bị mất)')) {
+            act('/host/reload-all').then(() => alert('Đã gửi lệnh. Các màn hình sẽ tải lại trong 1-2 giây.'));
+        }
+    }
+
+    // Đếm giờ lại từ đầu cho câu đang hỏi
+    function restartTimer() {
+        const q = current?.question;
+        if (q && confirm(`Đếm giờ lại từ đầu (${q.time_limit} giây) cho câu này?\nCác đội được trả lời / sửa đáp án lại trong thời gian mới.`)) {
+            act('/host/restart-timer');
+        }
+    }
+
+    // Mở khóa đội để dùng điện thoại khác
+    function releaseTeam(id) {
+        const t = current.teams.find(x => x.id === id);
+        if (confirm(`Mở khóa "${t.name}"?\nĐiện thoại hiện tại sẽ bị thoát ra, đội có thể dùng máy khác quét QR chọn lại đội. Điểm và câu trả lời vẫn giữ nguyên.`)) {
+            act('/host/release', { team_id: id });
+        }
     }
 
     // Hoàn tác thao tác gần nhất
@@ -282,12 +306,23 @@
             el.innerHTML = '<p class="text-slate-500 text-sm">Chưa có đội. <a class="text-blue-600 underline" href="/admin">Tạo đội</a></p>';
             return;
         }
+        const DEVICE = {
+            online: '<span class="text-green-600">📱 Đang kết nối</span>',
+            offline: '<span class="text-red-600 font-semibold">📵 Mất kết nối</span>',
+            none: '<span class="text-slate-400">Chưa có điện thoại</span>',
+        };
         el.innerHTML = [...s.teams].sort((a, b) => b.score - a.score).map(t => `
-            <div class="flex items-center gap-2 border-l-4 pl-3 py-1" style="border-color:${esc(t.color)}">
-                <div class="flex-1 font-semibold">${esc(t.name)}</div>
-                <div class="text-2xl font-black tabular-nums w-12 text-right">${t.score}</div>
-                <button onclick="act('/host/adjust', {team_id:${t.id}, delta:-1})" class="w-8 h-8 rounded-lg bg-red-100 text-red-700 font-bold">−</button>
-                <button onclick="act('/host/adjust', {team_id:${t.id}, delta:1})" class="w-8 h-8 rounded-lg bg-green-100 text-green-700 font-bold">+</button>
+            <div class="border-l-4 pl-3 py-1" style="border-color:${esc(t.color)}">
+                <div class="flex items-center gap-2">
+                    <div class="flex-1 font-semibold">${esc(t.name)}</div>
+                    <div class="text-2xl font-black tabular-nums w-12 text-right">${t.score}</div>
+                    <button onclick="act('/host/adjust', {team_id:${t.id}, delta:-1})" class="w-8 h-8 rounded-lg bg-red-100 text-red-700 font-bold">−</button>
+                    <button onclick="act('/host/adjust', {team_id:${t.id}, delta:1})" class="w-8 h-8 rounded-lg bg-green-100 text-green-700 font-bold">+</button>
+                </div>
+                <div class="flex items-center gap-2 text-xs mt-0.5">
+                    ${DEVICE[t.device] ?? ''}
+                    ${t.device !== 'none' ? `<button onclick="releaseTeam(${t.id})" class="ml-auto border border-slate-300 rounded px-2 py-0.5 hover:bg-slate-100" title="Cho đội dùng điện thoại khác">🔓 Mở khóa</button>` : ''}
+                </div>
             </div>`).join('');
     }
 </script>

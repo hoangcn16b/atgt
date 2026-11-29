@@ -43,6 +43,13 @@ class Question extends Model
         return $sum + $extra;
     }
 
+    /** Sửa / thêm / xóa câu hỏi -> các màn hình tự cập nhật ngay. */
+    protected static function booted(): void
+    {
+        static::saved(fn () => GameState::bump());
+        static::deleted(fn () => GameState::bump());
+    }
+
     public function round(): BelongsTo
     {
         return $this->belongsTo(Round::class);

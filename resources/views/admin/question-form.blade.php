@@ -54,7 +54,16 @@
                         <label class="text-sm text-red-600"><input type="checkbox" name="remove_image" value="1"> Bỏ ảnh này</label>
                     </div>
                 @endif
-                <input type="file" name="image" accept="image/*" class="block mt-2 text-sm">
+                <div class="flex flex-wrap items-center gap-3 mt-2">
+                    {{-- Ô chọn file thật bị ẩn, bấm nút bên dưới để mở --}}
+                    <input type="file" name="image" id="imageInput" accept="image/*" class="hidden">
+                    <label for="imageInput" class="cursor-pointer inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2 font-semibold">
+                        🖼 {{ $question->image ? 'Đổi ảnh khác' : 'Chọn ảnh' }}
+                    </label>
+                    <span id="imageName" class="text-sm text-slate-500">Chưa chọn ảnh mới</span>
+                    <button type="button" id="imageClear" class="hidden text-sm text-red-600 underline">Bỏ chọn</button>
+                </div>
+                <img id="imagePreview" class="hidden h-24 rounded border bg-white mt-2">
                 <label class="flex items-center gap-2 mt-2 text-sm">
                     <input type="checkbox" name="blur_reveal" value="1" @checked(old('blur_reveal', $question->blur_reveal))>
                     Ảnh bị làm mờ, rõ dần theo thời gian (hợp với vòng đoán biển báo)
@@ -285,6 +294,21 @@
             ? 'Tự tính bằng tổng điểm các tiêu chí.'
             : (currentType() === 'essay' ? 'Không có tiêu chí: MC tự cho điểm từ 0 đến mức này.' : '');
     }
+
+    // ===== Chọn ảnh: hiện tên file + xem trước =====
+    const imageInput = document.getElementById('imageInput');
+    const imagePreview = document.getElementById('imagePreview');
+    imageInput.addEventListener('change', () => {
+        const file = imageInput.files[0];
+        document.getElementById('imageName').textContent = file ? '✔ ' + file.name : 'Chưa chọn ảnh mới';
+        document.getElementById('imageClear').classList.toggle('hidden', !file);
+        imagePreview.classList.toggle('hidden', !file);
+        if (file) imagePreview.src = URL.createObjectURL(file);
+    });
+    document.getElementById('imageClear').addEventListener('click', () => {
+        imageInput.value = '';
+        imageInput.dispatchEvent(new Event('change'));
+    });
 
     // ===== Nạp dữ liệu ban đầu =====
     (INITIAL.options.length ? INITIAL.options : ['', '', '', '']).forEach((t, i) => addChoice(t, i === INITIAL.correct));

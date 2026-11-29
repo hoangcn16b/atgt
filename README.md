@@ -31,6 +31,11 @@ Sau phần chia sẻ kiến thức của workshop, tổ chức một trò chơi 
 Mỗi vòng có một chất riêng: vòng 1 cần **phản xạ**, vòng 2 cần **hiểu luật**, vòng 3 cần **tư duy**.
 Kết thúc có bảng điểm và màn hình vinh danh đội thắng.
 
+### Vào đội
+- Mỗi đội chỉ dùng **1 điện thoại**: máy đầu tiên chọn đội sẽ **khóa** đội đó, máy khác không chọn được.
+- Chỉ **đổi đội** được khi đang ở phòng chờ. Trò chơi bắt đầu rồi thì không đổi được (tránh nhảy sang trả lời giùm đội khác).
+- Trang MC hiện trạng thái điện thoại từng đội (📱 đang kết nối / 📵 mất kết nối) và nút **🔓 Mở khóa** khi cần đổi máy.
+
 ### Diễn biến một câu hỏi
 1. MC bấm **Tiếp**, câu hỏi hiện trên màn chiếu và trên điện thoại các đội, đồng hồ bắt đầu đếm.
 2. Các đội bàn bạc rồi trả lời trên điện thoại (được đổi đáp án đến khi hết giờ).
@@ -165,8 +170,12 @@ Câu tự luận không nhập tiêu chí thì MC bấm thẳng số điểm.
 | Bấm nhầm Tiếp / Lùi, chấm nhầm, cộng nhầm điểm | Bấm **↶ Hoàn tác** (hoặc `Ctrl+Z`) trên trang MC. Bấm nhiều lần để lùi nhiều thao tác. |
 | Muốn quay về một thời điểm trước đó | Mở **🕘 Lịch sử / khôi phục** trên trang MC, bấm **Về đây** ở dòng mong muốn. Khôi phục nhầm thì bấm Hoàn tác. |
 | Lỡ bấm "Chơi lại từ đầu" | Bấm **Hoàn tác**, điểm và câu trả lời trở lại. |
-| Đồng hồ chạy hết mà các đội chưa kịp | Bấm **⟳ Đếm lại** để đếm lại câu hiện tại. |
-| Điện thoại một đội hết pin / bị văng ra | Dùng điện thoại khác quét QR, chọn **đúng tên đội cũ**. Câu trả lời đã gửi vẫn còn. |
+| Đồng hồ chạy hết mà các đội chưa kịp | Bấm **⟳ Đếm lại** để đếm lại câu hiện tại (có hỏi xác nhận, Hoàn tác được). |
+| Phát hiện sai câu hỏi / đáp án / thời gian giữa chừng | Sửa ở `/admin`, lưu lại: màn chiếu và điện thoại **tự cập nhật** ngay. |
+| Một màn hình bị đơ, hiển thị lạ | Bấm **⟳** trên điện thoại / **⟳ Tải lại** ở góc phải trên màn chiếu. Hoặc trên trang MC bấm **⟳ Tải lại mọi màn hình**. |
+| Điện thoại một đội hết pin / hỏng | Trên trang MC bấm **🔓 Mở khóa** ở đội đó, rồi đội dùng máy khác quét QR chọn lại đội. Điểm và câu trả lời vẫn còn. |
+| Điện thoại bị văng khỏi trình duyệt / tải lại trang | Mở lại link, máy tự vào lại đúng đội (không cần chọn lại). |
+| Có người chọn nhầm đội | Trong phòng chờ: bấm **Đổi đội** trên điện thoại. Đã bắt đầu chơi: MC bấm **🔓 Mở khóa** đội đó. |
 | Laptop tắt / lỡ đóng cửa sổ server | Chạy lại `start.bat`, mở lại các trang. Game tiếp tục **đúng bước đang dở**, điểm vẫn còn (lưu trong database). |
 | Wifi hỏng, điện thoại không vào được | Phát hotspot từ laptop/điện thoại. Hoặc chơi "không điện thoại": màn chiếu vẫn chạy, các đội giơ tay trả lời, MC dùng nút **+/−** để cộng điểm. |
 
