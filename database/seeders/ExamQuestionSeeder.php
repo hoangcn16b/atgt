@@ -88,6 +88,23 @@ class ExamQuestionSeeder extends Seeder
             'explanation' => 'Đáp án theo bộ đề sát hạch (câu 230): Xe mô tô + xe đạp → Xe con (A) → Xe con (B).',
         ],
         [
+            'exam_no' => 224,
+            'round' => 'Ai Đi Trước',
+            'type' => 'choice',
+            'content' => 'Theo hướng mũi tên, thứ tự các xe đi như thế nào là đúng quy tắc giao thông?',
+            'image' => 'uploads/de-thi-cau-224.png',
+            'options' => [
+                'Xe khách, xe tải, xe mô tô, xe con',
+                'Xe con, xe khách, xe tải, xe mô tô',
+                'Xe mô tô, xe tải, xe khách, xe con',
+                'Xe mô tô, xe tải, xe con, xe khách',
+            ],
+            'answer' => 'C',
+            'points' => 2,
+            'time_limit' => 30,
+            'explanation' => 'Đáp án theo bộ đề sát hạch (câu 224): Xe mô tô → Xe tải → Xe khách → Xe con.',
+        ],
+        [
             'exam_no' => 227,
             'round' => 'Nhìn Biển',
             'before' => 'TỰ LUẬN%',            // đặt trước câu tự luận cuối vòng
