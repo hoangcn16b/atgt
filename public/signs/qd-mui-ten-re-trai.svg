@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260">
+  <rect width="480" height="260" fill="#8bc34a"/>
+  <rect y="30" width="480" height="200" fill="#555"/>
+  <rect x="370" width="110" height="260" fill="#555"/>
+  <line x1="0" y1="34" x2="370" y2="34" stroke="#fff" stroke-width="3"/>
+  <line x1="0" y1="226" x2="370" y2="226" stroke="#fff" stroke-width="3"/>
+  <!-- Tim đường -->
+  <line x1="0" y1="126" x2="360" y2="126" stroke="#fdd835" stroke-width="4"/>
+  <line x1="0" y1="134" x2="360" y2="134" stroke="#fdd835" stroke-width="4"/>
+  <!-- Phân làn chiều đi (sang phải) -->
+  <line x1="0" y1="180" x2="360" y2="180" stroke="#fff" stroke-width="3" stroke-dasharray="20 14"/>
+  <line x1="0" y1="80" x2="360" y2="80" stroke="#fff" stroke-width="3" stroke-dasharray="20 14"/>
+  <!-- Vạch dừng -->
+  <line x1="362" y1="134" x2="362" y2="226" stroke="#fff" stroke-width="6"/>
+  <!-- Mũi tên làn trái: rẽ trái -->
+  <path d="M230 157 H285 Q300 157 300 145" fill="none" stroke="#fff" stroke-width="7"/>
+  <polygon points="290,147 310,147 300,136" fill="#fff"/>
+  <!-- Mũi tên làn phải: đi thẳng -->
+  <path d="M230 203 H290" fill="none" stroke="#fff" stroke-width="7"/>
+  <polygon points="288,193 288,213 304,203" fill="#fff"/>
+  <!-- Xe ở làn trái -->
+  <g transform="translate(110 142)"><rect width="60" height="30" rx="7" fill="#e53935"/><rect x="38" y="4" width="12" height="22" rx="3" fill="#90caf9"/></g>
+  <text x="60" y="110" font-size="24" fill="#ddd" font-family="Arial" text-anchor="middle">←</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs>
+  <rect width="480" height="480" fill="#8bc34a"/>
+  <!-- Hai đường cắt nhau (ngang cấp, không đèn, không biển) -->
+  <rect y="180" width="480" height="120" fill="#555"/>
+  <rect x="180" width="120" height="480" fill="#555"/>
+  <!-- Mép đường -->
+  <g stroke="#fff" stroke-width="3">
+    <line x1="0" y1="183" x2="180" y2="183"/><line x1="300" y1="183" x2="480" y2="183"/>
+    <line x1="0" y1="297" x2="180" y2="297"/><line x1="300" y1="297" x2="480" y2="297"/>
+    <line x1="183" y1="0" x2="183" y2="180"/><line x1="183" y1="300" x2="183" y2="480"/>
+    <line x1="297" y1="0" x2="297" y2="180"/><line x1="297" y1="300" x2="297" y2="480"/>
+  </g>
+  <!-- Tim đường nét đứt -->
+  <g stroke="#fdd835" stroke-width="4" stroke-dasharray="18 12">
+    <line x1="0" y1="240" x2="175" y2="240"/><line x1="305" y1="240" x2="480" y2="240"/>
+    <line x1="240" y1="0" x2="240" y2="175"/><line x1="240" y1="305" x2="240" y2="480"/>
+  </g>
+  <!-- Hướng đi (đi thẳng) -->
+  <g stroke="#fff" stroke-width="4" stroke-dasharray="8 6" marker-end="url(#ah)" fill="none" opacity=".9">
+    <line x1="130" y1="270" x2="200" y2="270"/>
+    <line x1="210" y1="130" x2="210" y2="200"/>
+    <line x1="350" y1="210" x2="280" y2="210"/>
+    <line x1="270" y1="355" x2="270" y2="285"/>
+  </g>
+  <!-- Xe A: xe con xanh, từ trái sang phải (làn dưới) -->
+  <g transform="translate(62 256)"><rect width="62" height="28" rx="7" fill="#1e88e5"/><rect x="42" y="4" width="12" height="20" rx="3" fill="#bbdefb"/></g>
+  <circle cx="84" cy="270" r="12" fill="#fff"/><text x="84" y="277" font-family="Arial" font-weight="bold" font-size="17" text-anchor="middle">A</text>
+  <!-- Xe B: xe tải cam, từ trên xuống (làn trái) -->
+  <g transform="translate(196 30)"><rect width="28" height="94" rx="5" fill="#fb8c00"/><rect x="2" y="70" width="24" height="20" rx="3" fill="#e65100"/><rect x="5" y="76" width="18" height="10" rx="2" fill="#ffe0b2"/></g>
+  <circle cx="210" cy="60" r="12" fill="#fff"/><text x="210" y="67" font-family="Arial" font-weight="bold" font-size="17" text-anchor="middle">B</text>
+  <!-- Xe C: xe máy xanh lá, từ phải sang trái (làn trên) -->
+  <g transform="translate(362 200)"><rect width="40" height="20" rx="10" fill="#43a047"/><circle cx="8" cy="10" r="5" fill="#1b5e20"/></g>
+  <circle cx="420" cy="210" r="12" fill="#fff"/><text x="420" y="217" font-family="Arial" font-weight="bold" font-size="17" text-anchor="middle">C</text>
+  <!-- Xe cứu thương: từ dưới lên (làn phải), đang làm nhiệm vụ -->
+  <g transform="translate(255 362)"><rect width="30" height="66" rx="6" fill="#fff" stroke="#c62828" stroke-width="2"/><rect x="4" y="4" width="22" height="12" rx="3" fill="#90caf9"/><rect x="12" y="28" width="6" height="22" fill="#e53935"/><rect x="4" y="36" width="22" height="6" fill="#e53935"/><rect x="5" y="-4" width="8" height="5" fill="#e53935"/><rect x="17" y="-4" width="8" height="5" fill="#1e88e5"/></g>
+  <text x="302" y="400" font-family="Arial" font-size="14" fill="#1b1b1b">🚨 Đang làm</text><text x="302" y="418" font-family="Arial" font-size="14" fill="#1b1b1b">nhiệm vụ</text>
+  <text x="12" y="470" font-family="Arial" font-size="14" fill="#1b1b1b">Ngã tư không có đèn, không có biển báo</text>
+</svg>
